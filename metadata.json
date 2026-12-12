@@ -1,0 +1,6 @@
+{
+  "name": "Sabadou FC",
+  "description": "Gerenciador oficial da pelada Sabadou Football Club com rankings, elenco, sorteio de times e súmula.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

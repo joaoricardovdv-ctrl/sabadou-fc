@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">Sabadou FC</string>
+    <string name="club_full_name">Sabadou Football Club</string>
+    <string name="club_short_name">Sabadou FC</string>
+    <string name="cd_club_crest">Escudo oficial do Sabadou Football Club</string>
+    <string name="cd_open_drawer">Abrir menu lateral</string>
+    <string name="cd_back">Voltar</string>
+</resources>
