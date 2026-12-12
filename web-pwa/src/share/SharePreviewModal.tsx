@@ -41,11 +41,11 @@ export const SharePreviewModal: React.FC<SharePreviewModalProps> = ({
     setBusy(true);
     try {
       const mode = await shareOrDownloadCard(canvasRef, payload, caption);
-      if (mode === 'shared') {
-        onNotify('Arte compartilhada com sucesso!');
-      } else {
-        onNotify('Arte PNG baixada e legenda copiada!');
-      }
+      onNotify(
+        mode === 'shared'
+          ? 'Arte compartilhada com sucesso!'
+          : 'Arte PNG baixada e legenda copiada!'
+      );
       onClose();
     } catch (err) {
       if ((err as Error).name !== 'AbortError') {
@@ -77,14 +77,7 @@ export const SharePreviewModal: React.FC<SharePreviewModalProps> = ({
   return (
     <div className="overlay" onClick={onClose}>
       <div className="modal-card" onClick={(e) => e.stopPropagation()}>
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            marginBottom: 14,
-          }}
-        >
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
           <div>
             <span className="badge badge-red">{payload.badge}</span>
             <h3 className="font-display" style={{ margin: '6px 0 0', fontSize: 24 }}>

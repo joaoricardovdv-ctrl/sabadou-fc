@@ -258,11 +258,7 @@ export const supabaseApi = {
     const rows = await requestJson<Record<string, unknown>[]>(`/rest/v1/${TABLES.JOGADORES}`, {
       method: 'POST',
       headers: headers('return=representation'),
-      body: JSON.stringify({
-        nome: name.trim(),
-        estrelas: stars,
-        foto_url: photoUrl,
-      }),
+      body: JSON.stringify({ nome: name.trim(), estrelas: stars, foto_url: photoUrl }),
     });
     return parsePlayer(rows[0]);
   },

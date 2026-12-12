@@ -90,7 +90,7 @@ export interface GuestParticipant {
 export interface MatchTeam {
   id: string;
   name: string;
-  memberKeys: string[]; // "P:<playerId>" or "G:<guestId>"
+  memberKeys: string[];
   wins: number;
   draws: number;
   losses: number;

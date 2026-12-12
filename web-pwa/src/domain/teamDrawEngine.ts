@@ -98,11 +98,8 @@ export const TeamDrawEngine = {
       if (team.memberKeys.length === 0) continue;
       let total = 0;
       for (const key of team.memberKeys) {
-        if (key.startsWith('P:')) {
-          total += playersById.get(Number(key.slice(2)))?.stars ?? 0;
-        } else if (key.startsWith('G:')) {
-          total += guestsById.get(key.slice(2))?.stars ?? 0;
-        }
+        if (key.startsWith('P:')) total += playersById.get(Number(key.slice(2)))?.stars ?? 0;
+        else if (key.startsWith('G:')) total += guestsById.get(key.slice(2))?.stars ?? 0;
       }
       averages.push(total / team.memberKeys.length);
     }
@@ -173,8 +170,7 @@ export const TeamDrawEngine = {
       .filter((s) => s.size >= 3);
 
     let minActivePairCount = Number.MAX_SAFE_INTEGER;
-    const hasHistory = Object.keys(pairHistory).length > 0;
-    if (hasHistory) {
+    if (Object.keys(pairHistory).length > 0) {
       for (let i = 0; i < activePool.length && minActivePairCount > 0; i++) {
         for (let j = i + 1; j < activePool.length; j++) {
           const c = pairHistory[this.pairKey(activePool[i].key, activePool[j].key)] ?? 0;
@@ -213,9 +209,7 @@ export const TeamDrawEngine = {
             if (relCount > 0) {
               historyCost += relCount * relCount * 4.5 + relCount * 2.5;
             }
-            if (recentPairs.has(pk)) {
-              recentCost += 18.0;
-            }
+            if (recentPairs.has(pk)) recentCost += 18.0;
           }
         }
         for (const oldSet of recentTeamSets) {
@@ -223,9 +217,7 @@ export const TeamDrawEngine = {
           for (let s = 0; s < PLAYERS_PER_TEAM; s++) {
             if (oldSet.has(team[s].key)) overlap++;
           }
-          if (overlap >= 3) {
-            recentCost += (overlap - 2) * 28.0;
-          }
+          if (overlap >= 3) recentCost += (overlap - 2) * 28.0;
         }
       }
       return balanceCost + historyCost + recentCost;
@@ -320,9 +312,7 @@ export const TeamDrawEngine = {
     let prevValue: number | null = null;
     return sorted.map((player, index) => {
       const val = this.valueForCategory(player, category);
-      if (prevValue !== null && val < prevValue) {
-        currentPos = index + 1;
-      }
+      if (prevValue !== null && val < prevValue) currentPos = index + 1;
       prevValue = val;
       return { position: currentPos, player };
     });
@@ -348,12 +338,8 @@ export const TeamDrawEngine = {
     guestGoals: Record<string, number> = {}
   ): number {
     return team.memberKeys.reduce((acc, key) => {
-      if (key.startsWith('P:')) {
-        return acc + (playerGoals[Number(key.slice(2))] ?? 0);
-      }
-      if (key.startsWith('G:')) {
-        return acc + (guestGoals[key.slice(2)] ?? 0);
-      }
+      if (key.startsWith('P:')) return acc + (playerGoals[Number(key.slice(2))] ?? 0);
+      if (key.startsWith('G:')) return acc + (guestGoals[key.slice(2)] ?? 0);
       return acc;
     }, 0);
   },
@@ -361,8 +347,7 @@ export const TeamDrawEngine = {
   teamAproveitamentoPercent(team: MatchTeam): number {
     const games = team.wins + team.draws + team.losses;
     if (games <= 0) return 0;
-    const pts = team.wins * 3 + team.draws;
-    return Math.round((pts / (games * 3)) * 100);
+    return Math.round(((team.wins * 3 + team.draws) / (games * 3)) * 100);
   },
 
   winningTeamOfRound(summary: MatchSummary): MatchTeam | null {
@@ -382,12 +367,10 @@ export const TeamDrawEngine = {
   },
 
   playerTeamInRound(summary: MatchSummary, playerId: number): MatchTeam | null {
-    const key = `P:${playerId}`;
-    return summary.teams.find((t) => t.memberKeys.includes(key)) ?? null;
+    return summary.teams.find((t) => t.memberKeys.includes(`P:${playerId}`)) ?? null;
   },
 
   guestTeamInRound(summary: MatchSummary, guestId: string): MatchTeam | null {
-    const key = `G:${guestId}`;
-    return summary.teams.find((t) => t.memberKeys.includes(key)) ?? null;
+    return summary.teams.find((t) => t.memberKeys.includes(`G:${guestId}`)) ?? null;
   },
 };

@@ -98,7 +98,6 @@ button:disabled {
   cursor: not-allowed;
 }
 
-/* App Shell Layout */
 .app-shell {
   display: flex;
   min-height: 100dvh;
@@ -169,7 +168,6 @@ button:disabled {
   gap: 16px;
 }
 
-/* Cards & Surfaces */
 .sport-card {
   background: var(--card-bg);
   border: 1px solid var(--border-subtle);
@@ -222,7 +220,6 @@ button:disabled {
   color: var(--text-secondary);
 }
 
-/* Buttons */
 .btn {
   display: inline-flex;
   align-items: center;
@@ -294,7 +291,6 @@ button:disabled {
   background: rgba(255, 255, 255, 0.1);
 }
 
-/* Inputs */
 .field-label {
   display: block;
   font-size: 12px;
@@ -326,7 +322,6 @@ button:disabled {
   min-height: 82px;
 }
 
-/* Chips */
 .chip-row {
   display: flex;
   gap: 8px;
@@ -360,7 +355,6 @@ button:disabled {
   border-color: var(--accent-red);
 }
 
-/* Drawer & Modal Overlays */
 .overlay {
   position: fixed;
   inset: 0;
@@ -434,7 +428,6 @@ button:disabled {
   color: #FFFFFF;
 }
 
-/* Badges & Pills */
 .badge {
   display: inline-flex;
   align-items: center;
@@ -470,7 +463,6 @@ button:disabled {
   border: 1px solid rgba(250, 204, 21, 0.4);
 }
 
-/* Toast / Snackbar */
 .toast {
   position: fixed;
   bottom: calc(20px + env(safe-area-inset-bottom, 0px));
@@ -513,7 +505,6 @@ button:disabled {
   to { opacity: 1; transform: scale(1); }
 }
 
-/* Grid helpers */
 .grid-2 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -524,10 +515,4 @@ button:disabled {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
-}
-
-@media (max-width: 520px) {
-  .grid-2-responsive {
-    grid-template-columns: 1fr;
-  }
 }

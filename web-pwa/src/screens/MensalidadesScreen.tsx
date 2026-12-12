@@ -1,17 +1,19 @@
 import React, { useMemo, useState } from 'react';
 import {
+  CalendarCheck,
   CheckCircle2,
-  ClipboardList,
+  ClipboardCopy,
   Copy,
   Edit3,
   Mail,
   MessageCircle,
   RotateCcw,
   Search,
-  Tag,
+  Sparkles,
+  Wallet,
   X,
 } from 'lucide-react';
-import { ClubCrestLogo, PlayerAvatar, SectionHeader } from '../components/ClubComponents';
+import { PlayerAvatar, SectionHeader } from '../components/ClubComponents';
 import { DuesEngine } from '../domain/duesEngine';
 import type { SabadouStore } from '../state/useSabadouStore';
 import type { Player } from '../types/models';
@@ -20,94 +22,121 @@ type DuesFilter = 'ALL' | 'PENDING' | 'PAID';
 
 export const MensalidadesScreen: React.FC<{ store: SabadouStore }> = ({ store }) => {
   const isDirector = store.session.role === 'DIRECTOR';
-  const currentYm = store.currentYearMonth;
-  const monthFullLabel = DuesEngine.formatMonthFullPtBr(currentYm);
-
-  const [filter, setFilter] = useState<DuesFilter>('ALL');
   const [search, setSearch] = useState('');
-  const [showEditConfig, setShowEditConfig] = useState(false);
-  const [selectedPlayerId, setSelectedPlayerId] = useState<number | null>(null);
+  const [filter, setFilter] = useState<DuesFilter>('ALL');
+  const [showPixModal, setShowPixModal] = useState(false);
+  const [selectedPlayer, setSelectedPlayer] = useState<Player | null>(null);
 
-  const evaluated = useMemo(
-    () =>
-      [...store.players]
-        .sort((a, b) => a.name.toLowerCase().localeCompare(b.name.toLowerCase(), 'pt-BR'))
-        .map((player) => ({ player, status: DuesEngine.evaluateStatus(player, currentYm) })),
-    [store.players, currentYm]
+  const monthFull = useMemo(
+    () => DuesEngine.formatMonthFullPtBr(store.currentYearMonth),
+    [store.currentYearMonth]
   );
 
-  const paidCount = useMemo(() => evaluated.filter((e) => e.status.isPaid).length, [evaluated]);
-  const pendingCount = evaluated.length - paidCount;
+  const evaluatedPlayers = useMemo(() => {
+    return store.players.map((player) => ({
+      player,
+      status: DuesEngine.evaluateStatus(player, store.currentYearMonth),
+    }));
+  }, [store.players, store.currentYearMonth]);
 
-  const visible = useMemo(() => {
+  const paidCount = useMemo(
+    () => evaluatedPlayers.filter((e) => e.status.isPaid).length,
+    [evaluatedPlayers]
+  );
+  const pendingCount = evaluatedPlayers.length - paidCount;
+
+  const filteredList = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return evaluated.filter(({ player, status }) => {
-      if (filter === 'PENDING' && status.isPaid) return false;
-      if (filter === 'PAID' && !status.isPaid) return false;
-      if (
-        q &&
-        !player.name.toLowerCase().includes(q) &&
-        !(player.debtorBadge?.toLowerCase().includes(q))
-      ) {
-        return false;
-      }
-      return true;
-    });
-  }, [evaluated, filter, search]);
+    return evaluatedPlayers
+      .filter(({ player, status }) => {
+        if (filter === 'PENDING' && status.isPaid) return false;
+        if (filter === 'PAID' && !status.isPaid) return false;
+        if (!q) return true;
+        return player.name.toLowerCase().includes(q);
+      })
+      .sort((a, b) => {
+        if (a.status.isPaid !== b.status.isPaid) return a.status.isPaid ? 1 : -1;
+        return a.player.name.toLowerCase().localeCompare(b.player.name.toLowerCase(), 'pt-BR');
+      });
+  }, [evaluatedPlayers, filter, search]);
 
-  const selectedPlayer = useMemo(
-    () => (selectedPlayerId ? store.players.find((p) => p.id === selectedPlayerId) ?? null : null),
-    [selectedPlayerId, store.players]
-  );
-
-  const copyText = async (text: string, msg: string) => {
+  const copyPix = async () => {
     try {
-      await navigator.clipboard.writeText(text);
-      store.showToast(msg);
+      await navigator.clipboard.writeText(store.duesConfig.pixKey);
+      store.showToast('Chave Pix copiada! Cole no app do seu banco.');
     } catch {
       store.showToast('Não foi possível copiar automaticamente.');
     }
   };
 
+  const copyGroupPendingList = async () => {
+    const msg = DuesEngine.buildPendingGroupListMessage(
+      store.players,
+      store.duesConfig,
+      store.currentYearMonth
+    );
+    try {
+      await navigator.clipboard.writeText(msg);
+      store.showToast('Lista de pendentes copiada! Cole no grupo do WhatsApp.');
+    } catch {
+      store.showToast('Não foi possível copiar automaticamente.');
+    }
+  };
+
+  const liveSelectedPlayer = selectedPlayer
+    ? store.players.find((p) => p.id === selectedPlayer.id) ?? selectedPlayer
+    : null;
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      {/* 1. HERO PIX CARD */}
+      <SectionHeader
+        title="MENSALIDADES"
+        subtitle={`Referência automática • ${monthFull}`}
+      />
+
+      {/* Club Pix Hero Card */}
       <div
         className="sport-card"
         style={{
+          background: 'linear-gradient(135deg, #132054 0%, #1D2F78 65%, #3B1228 100%)',
+          borderColor: 'rgba(225,29,46,0.55)',
+          color: '#FFFFFF',
           padding: 18,
-          background: 'linear-gradient(135deg, #132054 0%, #192866 65%, #2B1633 100%)',
-          borderColor: 'rgba(225,29,46,0.45)',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 12,
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 12 }}>
-          <ClubCrestLogo customCrestUrl={store.clubConfig.customCrestUrl} size={50} />
-          <div style={{ flex: 1 }}>
-            <span className="badge badge-red">{monthFullLabel}</span>
-            <h2 className="font-display" style={{ margin: '4px 0 0', fontSize: 28, color: '#FFFFFF' }}>
+        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
+          <div>
+            <span className="badge badge-red">
+              <Wallet size={12} /> TESOURARIA OFICIAL
+            </span>
+            <h3 className="font-display" style={{ margin: '8px 0 4px', fontSize: 28, color: '#FFFFFF', lineHeight: 1.05 }}>
               {store.duesConfig.title}
-            </h2>
+            </h3>
           </div>
           {isDirector && (
             <button
               className="btn btn-secondary btn-sm"
-              onClick={() => setShowEditConfig(true)}
+              style={{ background: 'rgba(255,255,255,0.12)', color: '#FFFFFF', borderColor: 'rgba(255,255,255,0.2)' }}
+              onClick={() => setShowPixModal(true)}
             >
-              <Edit3 size={14} /> Editar Pix
+              <Edit3 size={14} /> Editar Aviso / Pix
             </button>
           )}
         </div>
 
-        <p style={{ margin: '0 0 14px', fontSize: 13.5, lineHeight: 1.5, color: '#D9E2F5' }}>
+        <p style={{ margin: 0, fontSize: 13.5, color: '#D7E2F7', lineHeight: 1.45, whiteSpace: 'pre-line' }}>
           {store.duesConfig.description}
         </p>
 
         <div
           style={{
-            background: 'rgba(11,19,51,0.72)',
-            border: '1px solid rgba(148,167,206,0.28)',
+            background: 'rgba(11,19,51,0.58)',
+            border: '1px solid rgba(255,255,255,0.18)',
             borderRadius: 12,
-            padding: '12px 14px',
+            padding: 12,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
@@ -115,162 +144,152 @@ export const MensalidadesScreen: React.FC<{ store: SabadouStore }> = ({ store })
             flexWrap: 'wrap',
           }}
         >
-          <div>
+          <div style={{ minWidth: 0 }}>
             <div style={{ fontSize: 11, fontWeight: 700, color: '#94A7CE', textTransform: 'uppercase' }}>
-              Chave Pix Oficial
+              Chave Pix do Clube
             </div>
-            <div style={{ fontSize: 15, fontWeight: 800, color: '#FFFFFF', wordBreak: 'break-all' }}>
+            <div style={{ fontSize: 15.5, fontWeight: 800, color: '#FFFFFF', wordBreak: 'break-all' }}>
               {store.duesConfig.pixKey}
             </div>
           </div>
-          <button
-            className="btn btn-primary btn-sm"
-            onClick={() =>
-              copyText(store.duesConfig.pixKey, `Chave Pix copiada: ${store.duesConfig.pixKey}`)
-            }
-          >
-            <Copy size={14} /> Copiar Chave Pix
+          <button className="btn btn-primary btn-sm" onClick={copyPix}>
+            <Copy size={15} /> Copiar Chave Pix
           </button>
         </div>
       </div>
 
-      {/* 2. OVERVIEW METRICS + COPY GROUP PENDING LIST */}
-      <div className="sport-card" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <div className="grid-3">
-          <div className="sport-card-elevated" style={{ padding: 10, textAlign: 'center' }}>
-            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--positive-green)' }}>PAGOS</div>
-            <div className="font-display" style={{ fontSize: 28, color: 'var(--positive-green)' }}>
-              {paidCount}
-            </div>
-          </div>
-          <div className="sport-card-elevated" style={{ padding: 10, textAlign: 'center' }}>
-            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--accent-red)' }}>PENDENTES</div>
-            <div className="font-display" style={{ fontSize: 28, color: 'var(--accent-red)' }}>
-              {pendingCount}
-            </div>
-          </div>
-          <div className="sport-card-elevated" style={{ padding: 10, textAlign: 'center' }}>
-            <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--star-gold)' }}>QUITAÇÃO</div>
-            <div className="font-display" style={{ fontSize: 28, color: 'var(--star-gold)' }}>
-              {evaluated.length > 0 ? Math.round((paidCount / evaluated.length) * 100) : 0}%
-            </div>
+      {/* Overview Stats + Group Copy */}
+      <div className="grid-3">
+        <div className="sport-card" style={{ padding: 12, textAlign: 'center' }}>
+          <div style={{ fontSize: 11, color: 'var(--text-secondary)', fontWeight: 700 }}>EM DIA</div>
+          <div className="font-display" style={{ fontSize: 28, color: 'var(--positive-green)' }}>
+            {paidCount}
           </div>
         </div>
-
-        {isDirector && (
-          <button
-            className="btn btn-secondary"
-            style={{ width: '100%' }}
-            onClick={() => {
-              const msg = DuesEngine.buildPendingGroupListMessage(
-                store.players,
-                store.duesConfig,
-                currentYm
-              );
-              copyText(msg, 'Lista de pendentes copiada para colar no grupo!');
-            }}
-          >
-            <ClipboardList size={16} /> Copiar Lista de Pendentes p/ Grupo
-          </button>
-        )}
+        <div className="sport-card" style={{ padding: 12, textAlign: 'center' }}>
+          <div style={{ fontSize: 11, color: 'var(--text-secondary)', fontWeight: 700 }}>PENDENTES</div>
+          <div className="font-display" style={{ fontSize: 28, color: 'var(--accent-red)' }}>
+            {pendingCount}
+          </div>
+        </div>
+        <div className="sport-card" style={{ padding: 12, textAlign: 'center' }}>
+          <div style={{ fontSize: 11, color: 'var(--text-secondary)', fontWeight: 700 }}>ELENCO</div>
+          <div className="font-display" style={{ fontSize: 28 }}>
+            {store.players.length}
+          </div>
+        </div>
       </div>
 
-      {/* 3. HEADER + SEARCH + FILTERS */}
-      <SectionHeader
-        title={`Controle dos Mensalistas (${evaluated.length})`}
-        subtitle={
-          isDirector
-            ? 'Toque em um atleta para dar baixa, aplicar selo ou cobrar'
-            : `Status atualizado automaticamente em ${monthFullLabel}`
-        }
-      />
-
-      <div style={{ position: 'relative' }}>
-        <Search
-          size={17}
-          color="var(--text-secondary)"
-          style={{ position: 'absolute', left: 13, top: 13 }}
-        />
-        <input
-          className="input"
-          style={{ paddingLeft: 40 }}
-          placeholder="Buscar mensalista..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-      </div>
-
-      <div className="chip-row">
-        <button
-          className={`chip ${filter === 'ALL' ? 'active' : ''}`}
-          onClick={() => setFilter('ALL')}
-        >
-          Todos ({evaluated.length})
+      {isDirector && (
+        <button className="btn btn-secondary" style={{ width: '100%' }} onClick={copyGroupPendingList}>
+          <ClipboardCopy size={17} /> Copiar Lista de Pendentes para o Grupo
         </button>
-        <button
-          className={`chip ${filter === 'PENDING' ? 'active' : ''}`}
-          onClick={() => setFilter('PENDING')}
-        >
-          Pendentes ({pendingCount})
-        </button>
-        <button
-          className={`chip ${filter === 'PAID' ? 'active' : ''}`}
-          onClick={() => setFilter('PAID')}
-        >
-          Pagos ({paidCount})
-        </button>
-      </div>
+      )}
 
-      {/* 4. PLAYERS LIST */}
+      {/* Search & Filter Chips */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        {visible.map(({ player, status }) => {
+        <div style={{ position: 'relative' }}>
+          <Search
+            size={16}
+            color="var(--text-secondary)"
+            style={{ position: 'absolute', left: 13, top: '50%', transform: 'translateY(-50%)' }}
+          />
+          <input
+            className="input"
+            style={{ paddingLeft: 38 }}
+            placeholder="Buscar mensalista..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
+
+        <div className="chip-row">
+          <button
+            className={`chip ${filter === 'ALL' ? 'active' : ''}`}
+            onClick={() => setFilter('ALL')}
+          >
+            Todos ({evaluatedPlayers.length})
+          </button>
+          <button
+            className={`chip ${filter === 'PENDING' ? 'active' : ''}`}
+            onClick={() => setFilter('PENDING')}
+          >
+            Pendentes ({pendingCount})
+          </button>
+          <button
+            className={`chip ${filter === 'PAID' ? 'active' : ''}`}
+            onClick={() => setFilter('PAID')}
+          >
+            Pagos ({paidCount})
+          </button>
+        </div>
+      </div>
+
+      {/* Players Dues List */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        {filteredList.map(({ player, status }) => {
           const isMe = store.loggedInPlayer?.id === player.id;
           return (
             <div
               key={player.id}
               className="sport-card"
               onClick={() => {
-                if (isDirector) setSelectedPlayerId(player.id);
+                if (isDirector) setSelectedPlayer(player);
               }}
               style={{
-                padding: '12px 14px',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 12,
+                padding: 12,
                 cursor: isDirector ? 'pointer' : 'default',
                 background: isMe ? 'var(--highlight-row)' : 'var(--card-bg)',
+                borderColor: !status.isPaid
+                  ? 'rgba(225,29,46,0.42)'
+                  : 'rgba(34,197,94,0.35)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 10,
               }}
             >
-              <PlayerAvatar name={player.name} photoUrl={player.photoUrl} size={44} />
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                  <span style={{ fontWeight: 700, fontSize: 15 }}>{player.name}</span>
-                  {isMe && <span className="badge badge-red">Você</span>}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 11, minWidth: 0 }}>
+                <PlayerAvatar name={player.name} photoUrl={player.photoUrl} size={44} />
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                    <strong style={{ fontSize: 15 }}>{player.name}</strong>
+                    {isMe && <span className="badge badge-red">Você</span>}
+                  </div>
+                  <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 2 }}>
+                    {status.detailSubtitle}
+                  </div>
                   {!status.isPaid && player.debtorBadge && (
-                    <span className="badge badge-red">{player.debtorBadge}</span>
+                    <div style={{ marginTop: 5 }}>
+                      <span className="badge badge-amber">{player.debtorBadge}</span>
+                    </div>
                   )}
                 </div>
-                <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 3 }}>
-                  {status.detailSubtitle}
-                </div>
               </div>
-              <span className={`badge ${status.isPaid ? 'badge-green' : 'badge-amber'}`}>
-                {status.statusBadge}
-              </span>
+
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 5, flexShrink: 0 }}>
+                <span className={`badge ${status.isPaid ? 'badge-green' : 'badge-red'}`}>
+                  {status.isPaid ? <CheckCircle2 size={11} /> : null}
+                  {status.statusBadge}
+                </span>
+                {isDirector && (
+                  <span style={{ fontSize: 11, color: 'var(--text-secondary)' }}>Toque p/ gerenciar</span>
+                )}
+              </div>
             </div>
           );
         })}
       </div>
 
-      {showEditConfig && (
-        <EditDuesConfigModal store={store} onClose={() => setShowEditConfig(false)} />
+      {showPixModal && (
+        <EditDuesConfigModal store={store} onClose={() => setShowPixModal(false)} />
       )}
 
-      {selectedPlayer && (
-        <PlayerDuesActionModal
+      {liveSelectedPlayer && (
+        <DirectorPlayerDuesModal
           store={store}
-          player={selectedPlayer}
-          onClose={() => setSelectedPlayerId(null)}
+          player={liveSelectedPlayer}
+          onClose={() => setSelectedPlayer(null)}
         />
       )}
     </div>
@@ -282,85 +301,88 @@ const EditDuesConfigModal: React.FC<{ store: SabadouStore; onClose: () => void }
   onClose,
 }) => {
   const [title, setTitle] = useState(store.duesConfig.title);
-  const [desc, setDesc] = useState(store.duesConfig.description);
-  const [pix, setPix] = useState(store.duesConfig.pixKey);
+  const [description, setDescription] = useState(store.duesConfig.description);
+  const [pixKey, setPixKey] = useState(store.duesConfig.pixKey);
   const [template, setTemplate] = useState(store.duesConfig.billingMessageTemplate);
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await store.updateDuesConfig(title, description, pixKey, template);
+    onClose();
+  };
 
   return (
     <div className="overlay" onClick={onClose}>
-      <div className="modal-card" onClick={(e) => e.stopPropagation()}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-          <h3 className="font-display" style={{ margin: 0, fontSize: 26 }}>
+      <form className="modal-card" onClick={(e) => e.stopPropagation()} onSubmit={handleSave}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
+          <h3 className="font-display" style={{ margin: 0, fontSize: 25 }}>
             EDITAR AVISO E CHAVE PIX
           </h3>
-          <button className="icon-btn" onClick={onClose}>
+          <button type="button" className="icon-btn" onClick={onClose}>
             <X size={20} />
           </button>
         </div>
-        <form
-          onSubmit={async (e) => {
-            e.preventDefault();
-            await store.updateDuesConfig(title, desc, pix, template);
-            onClose();
-          }}
-          style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
-        >
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div>
-            <label className="field-label">Título do Card</label>
+            <label className="field-label">Título do Cartão</label>
             <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} />
           </div>
           <div>
-            <label className="field-label">Descrição (valor, vencimento, regras)</label>
-            <textarea className="textarea" value={desc} onChange={(e) => setDesc(e.target.value)} />
+            <label className="field-label">Descrição (Valor, Vencimento e Regras)</label>
+            <textarea className="textarea" value={description} onChange={(e) => setDescription(e.target.value)} />
           </div>
           <div>
             <label className="field-label">Chave Pix</label>
-            <input className="input" value={pix} onChange={(e) => setPix(e.target.value)} />
+            <input className="input" value={pixKey} onChange={(e) => setPixKey(e.target.value)} />
           </div>
           <div>
-            <label className="field-label">
-              Modelo de cobrança ({'{nome}'}, {'{mes}'}, {'{pix}'})
-            </label>
-            <textarea
-              className="textarea"
-              value={template}
-              onChange={(e) => setTemplate(e.target.value)}
-            />
+            <label className="field-label">Modelo da Mensagem de Cobrança</label>
+            <textarea className="textarea" rows={4} value={template} onChange={(e) => setTemplate(e.target.value)} />
+            <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', marginTop: 4 }}>
+              Variáveis automáticas: <code>{'{nome}'}</code>, <code>{'{mes}'}</code> e <code>{'{pix}'}</code>
+            </div>
           </div>
-          <button type="submit" className="btn btn-primary" disabled={store.isSyncing}>
-            Salvar Configurações
-          </button>
-        </form>
-      </div>
+
+          <div style={{ display: 'flex', gap: 10 }}>
+            <button type="button" className="btn btn-secondary" style={{ flex: 1 }} onClick={onClose}>
+              Cancelar
+            </button>
+            <button type="submit" className="btn btn-primary" style={{ flex: 1 }} disabled={store.isSyncing}>
+              {store.isSyncing ? 'Salvando...' : 'Salvar'}
+            </button>
+          </div>
+        </div>
+      </form>
     </div>
   );
 };
 
-const PlayerDuesActionModal: React.FC<{
+const DirectorPlayerDuesModal: React.FC<{
   store: SabadouStore;
   player: Player;
   onClose: () => void;
 }> = ({ store, player, onClose }) => {
   const status = DuesEngine.evaluateStatus(player, store.currentYearMonth);
   const [advanceMonths, setAdvanceMonths] = useState(3);
-  const [badgeInput, setBadgeInput] = useState(player.debtorBadge ?? '');
+  const [customBadge, setCustomBadge] = useState(player.debtorBadge ?? '');
   const [whatsappInput, setWhatsappInput] = useState(player.whatsapp ?? '');
-  const [billingText, setBillingText] = useState(() =>
+  const [billingMessage, setBillingMessage] = useState(() =>
     DuesEngine.renderBillingMessage(player, store.duesConfig, store.currentYearMonth)
   );
 
   return (
     <div className="overlay" onClick={onClose}>
       <div className="modal-card" onClick={(e) => e.stopPropagation()}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <PlayerAvatar name={player.name} photoUrl={player.photoUrl} size={46} />
             <div>
               <h3 className="font-display" style={{ margin: 0, fontSize: 24 }}>
-                {player.name}
+                {player.name.toUpperCase()}
               </h3>
-              <span className={`badge ${status.isPaid ? 'badge-green' : 'badge-amber'}`}>
-                {status.statusBadge}
+              <span className={`badge ${status.isPaid ? 'badge-green' : 'badge-red'}`}>
+                {status.statusBadge} • {status.detailSubtitle}
               </span>
             </div>
           </div>
@@ -369,54 +391,51 @@ const PlayerDuesActionModal: React.FC<{
           </button>
         </div>
 
-        {/* 1. Payment actions */}
+        {/* Baixa de Pagamento */}
         <div className="sport-card-elevated" style={{ padding: 12, marginBottom: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div className="field-label" style={{ marginBottom: 0 }}>
-            Baixa de Pagamento
+          <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text-secondary)', textTransform: 'uppercase' }}>
+            Dar Baixa na Mensalidade
           </div>
           <div className="grid-2">
             <button
               className="btn btn-green btn-sm"
               disabled={store.isSyncing}
-              onClick={async () => {
-                await store.markCurrentMonthPaid(player.id);
-                onClose();
-              }}
+              onClick={() => store.markCurrentMonthPaid(player.id)}
             >
               <CheckCircle2 size={15} /> Mês Atual Pago
             </button>
             <button
               className="btn btn-primary btn-sm"
               disabled={store.isSyncing}
-              onClick={async () => {
-                await store.markFullYearPaid(player.id);
-                onClose();
-              }}
+              onClick={() => store.markFullYearPaid(player.id)}
             >
-              Ano Inteiro (12m)
+              <CalendarCheck size={15} /> Ano Inteiro (12m)
             </button>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            {[2, 3, 4, 6].map((m) => (
-              <button
-                key={m}
-                className={`chip ${advanceMonths === m ? 'active' : ''}`}
-                onClick={() => setAdvanceMonths(m)}
-              >
-                {m} meses
-              </button>
-            ))}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <select
+              className="select"
+              style={{ flex: 1, padding: '8px 10px' }}
+              value={advanceMonths}
+              onChange={(e) => setAdvanceMonths(Number(e.target.value))}
+            >
+              {[2, 3, 4, 5, 6, 9, 12].map((m) => (
+                <option key={m} value={m}>
+                  Adiantado: {m} meses (até{' '}
+                  {DuesEngine.formatMonthShortPtBr(
+                    DuesEngine.computePaidUntilForAdvanceMonths(store.currentYearMonth, m)
+                  )}
+                  )
+                </option>
+              ))}
+            </select>
             <button
               className="btn btn-secondary btn-sm"
-              style={{ flex: 1 }}
               disabled={store.isSyncing}
-              onClick={async () => {
-                await store.markAdvanceMonthsPaid(player.id, advanceMonths);
-                onClose();
-              }}
+              onClick={() => store.markAdvanceMonthsPaid(player.id, advanceMonths)}
             >
-              Pagar {advanceMonths}m Adiantado
+              Aplicar
             </button>
           </div>
 
@@ -424,27 +443,26 @@ const PlayerDuesActionModal: React.FC<{
             <button
               className="btn btn-outline btn-sm"
               disabled={store.isSyncing}
-              onClick={async () => {
-                await store.reopenPlayerDues(player.id);
-                onClose();
-              }}
+              onClick={() => store.reopenPlayerDues(player.id)}
             >
               <RotateCcw size={14} /> Reabrir Pendência
             </button>
           )}
         </div>
 
-        {/* 2. Debtor Badge */}
-        <div className="sport-card-elevated" style={{ padding: 12, marginBottom: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <div className="field-label" style={{ marginBottom: 0 }}>
-            <Tag size={12} style={{ verticalAlign: 'middle' }} /> Selo / Emoji de Devedor
+        {/* Selo / Emoji de Jogou Devendo */}
+        <div className="sport-card-elevated" style={{ padding: 12, marginBottom: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text-secondary)', textTransform: 'uppercase' }}>
+            <Sparkles size={13} style={{ verticalAlign: 'middle' }} /> Selo / Emoji de Pendência
           </div>
-          <div className="chip-row">
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
             {DuesEngine.DEBTOR_BADGE_PRESETS.map((preset) => (
               <button
                 key={preset}
-                className={`chip ${badgeInput === preset ? 'active' : ''}`}
-                onClick={() => setBadgeInput(preset)}
+                type="button"
+                className={`chip ${customBadge === preset ? 'active' : ''}`}
+                style={{ minHeight: 30, fontSize: 12, padding: '4px 10px' }}
+                onClick={() => setCustomBadge(preset)}
               >
                 {preset}
               </button>
@@ -453,21 +471,23 @@ const PlayerDuesActionModal: React.FC<{
           <div style={{ display: 'flex', gap: 8 }}>
             <input
               className="input"
-              placeholder="Ex: 💸 Jogou devendo"
-              value={badgeInput}
-              onChange={(e) => setBadgeInput(e.target.value)}
+              placeholder="Ou digite um emoji + tag..."
+              value={customBadge}
+              onChange={(e) => setCustomBadge(e.target.value)}
             />
             <button
-              className="btn btn-primary btn-sm"
-              onClick={() => store.updateDebtorBadge(player.id, badgeInput)}
+              className="btn btn-secondary btn-sm"
+              disabled={store.isSyncing}
+              onClick={() => store.updateDebtorBadge(player.id, customBadge)}
             >
               Salvar
             </button>
             {player.debtorBadge && (
               <button
-                className="btn btn-outline btn-sm"
+                className="btn btn-ghost btn-sm"
+                disabled={store.isSyncing}
                 onClick={() => {
-                  setBadgeInput('');
+                  setCustomBadge('');
                   store.updateDebtorBadge(player.id, null);
                 }}
               >
@@ -477,59 +497,60 @@ const PlayerDuesActionModal: React.FC<{
           </div>
         </div>
 
-        {/* 3. Billing via WhatsApp / Email */}
+        {/* Cobrança em 1 Clique (WhatsApp & E-mail) */}
         <div className="sport-card-elevated" style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div className="field-label" style={{ marginBottom: 0 }}>
-            Cobrança Individual
+          <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--text-secondary)', textTransform: 'uppercase' }}>
+            Cobrança em 1 Clique (WhatsApp & E-mail)
           </div>
           <div style={{ display: 'flex', gap: 8 }}>
             <input
               className="input"
-              placeholder="WhatsApp com DDD (ex: 11999998888)"
+              placeholder="WhatsApp com DDD (ex: 11999999999)"
               value={whatsappInput}
               onChange={(e) => setWhatsappInput(e.target.value)}
             />
             <button
               className="btn btn-secondary btn-sm"
+              disabled={store.isSyncing}
               onClick={() => store.updatePlayerWhatsapp(player.id, whatsappInput)}
             >
-              Salvar Nº
+              Salvar nº
             </button>
           </div>
           <textarea
             className="textarea"
-            rows={3}
-            value={billingText}
-            onChange={(e) => setBillingText(e.target.value)}
+            rows={4}
+            value={billingMessage}
+            onChange={(e) => setBillingMessage(e.target.value)}
           />
           <div className="grid-2">
             <a
-              href={DuesEngine.buildWhatsappUrl(whatsappInput, billingText)}
+              href={DuesEngine.buildWhatsappUrl(whatsappInput || player.whatsapp, billingMessage)}
               target="_blank"
               rel="noopener noreferrer"
               className="btn btn-green btn-sm"
               style={{ textDecoration: 'none' }}
             >
-              <MessageCircle size={15} /> WhatsApp
+              <MessageCircle size={15} /> Cobrar no WhatsApp
             </a>
             {player.linkedEmail ? (
               <a
                 href={DuesEngine.buildEmailUrl(
                   player.linkedEmail,
                   store.duesConfig,
-                  billingText,
+                  billingMessage,
                   store.currentYearMonth
                 )}
                 className="btn btn-secondary btn-sm"
                 style={{ textDecoration: 'none' }}
               >
-                <Mail size={15} /> E-mail
+                <Mail size={15} /> Enviar E-mail
               </a>
             ) : (
               <button
                 className="btn btn-secondary btn-sm"
                 onClick={async () => {
-                  await navigator.clipboard.writeText(billingText);
+                  await navigator.clipboard.writeText(billingMessage);
                   store.showToast('Mensagem de cobrança copiada!');
                 }}
               >

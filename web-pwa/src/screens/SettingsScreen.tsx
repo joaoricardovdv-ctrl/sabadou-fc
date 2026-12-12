@@ -1,236 +1,262 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Bell,
   Camera,
-  Check,
   Download,
-  Lock,
+  KeyRound,
+  LogOut,
   Palette,
   RotateCcw,
   Share2,
-  Shield,
   Smartphone,
 } from 'lucide-react';
-import {
-  ClubCrestLogo,
-  PlayerAvatar,
-  SectionHeader,
-  StarRatingBadge,
-} from '../components/ClubComponents';
+import { ClubCrestLogo, PlayerAvatar, SectionHeader, StarRatingBadge } from '../components/ClubComponents';
 import { TeamDrawEngine } from '../domain/teamDrawEngine';
 import { ShareContentFactory, type ShareContentPayload } from '../share/shareModels';
-import { SharePreviewModal } from '../share/SharePreviewModal';
 import type { SabadouStore } from '../state/useSabadouStore';
 import { RANKING_CATEGORIES, type AppThemeMode } from '../types/models';
 
-const THEME_OPTIONS: Array<{ mode: AppThemeMode; label: string; subtitle: string; swatch: string }> = [
-  {
-    mode: 'CLASSIC_SABADOU',
-    label: 'Clássico Sabadou',
-    subtitle: 'Azul Marinho & Vermelho Clube',
-    swatch: '#132054',
-  },
-  {
-    mode: 'DARK_GRAPHITE',
-    label: 'Modo Escuro',
-    subtitle: 'Grafite Profissional',
-    swatch: '#181B20',
-  },
-  {
-    mode: 'LIGHT',
-    label: 'Modo Claro',
-    subtitle: 'Cinza Gelo & Marinho',
-    swatch: '#F4F6FA',
-  },
-];
+export interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>;
+}
 
-export const SettingsScreen: React.FC<{
+interface SettingsScreenProps {
   store: SabadouStore;
-  canInstallPwa: boolean;
-  onInstallPwa: () => void;
-}> = ({ store, canInstallPwa, onInstallPwa }) => {
-  const isDirector = store.session.role === 'DIRECTOR';
-  const me = store.loggedInPlayer;
-  const [sharePayload, setSharePayload] = useState<ShareContentPayload | null>(null);
-  const [curPwd, setCurPwd] = useState('');
-  const [newPwd, setNewPwd] = useState('');
-  const [showPwdForm, setShowPwdForm] = useState(false);
+  onShare: (payload: ShareContentPayload) => void;
+  installPrompt: BeforeInstallPromptEvent | null;
+  onTriggerInstall: () => void;
+}
 
-  const notif = store.session.notifications;
+export const SettingsScreen: React.FC<SettingsScreenProps> = ({
+  store,
+  onShare,
+  installPrompt,
+  onTriggerInstall,
+}) => {
+  const isDirector = store.session.role === 'DIRECTOR';
+  const [currentPwd, setCurrentPwd] = useState('');
+  const [newPwd, setNewPwd] = useState('');
+
+  const myPositions = useMemo(() => {
+    if (!store.loggedInPlayer) return [];
+    return TeamDrawEngine.playerAllPositions(store.players, store.loggedInPlayer.id);
+  }, [store.players, store.loggedInPlayer]);
+
+  const themeOptions: Array<{ mode: AppThemeMode; title: string; subtitle: string; swatch: string }> = [
+    {
+      mode: 'CLASSIC_SABADOU',
+      title: 'Clássico Sabadou',
+      subtitle: 'Azul marinho esportivo + vermelho oficial',
+      swatch: '#132054',
+    },
+    {
+      mode: 'DARK_GRAPHITE',
+      title: 'Escuro Grafite',
+      subtitle: 'Grafite OLED de alto contraste',
+      swatch: '#181B20',
+    },
+    {
+      mode: 'LIGHT',
+      title: 'Claro Clean',
+      subtitle: 'Fundo claro para uso sob sol forte',
+      swatch: '#F4F6FA',
+    },
+  ];
+
+  const isStandalone =
+    window.matchMedia('(display-mode: standalone)').matches ||
+    (window.navigator as Navigator & { standalone?: boolean }).standalone === true;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      {/* 1. PLAYER STATS CARD */}
-      {!isDirector && me && (
-        <>
-          <SectionHeader
-            title="Meu Desempenho"
-            subtitle="Histórico individual & posições nos rankings"
-            trailing={
-              <button
-                className="btn btn-primary btn-sm"
-                onClick={() =>
-                  setSharePayload(
-                    ShareContentFactory.myStats(me, store.players, store.clubConfig)
-                  )
-                }
-              >
-                <Share2 size={14} /> Compartilhar
-              </button>
-            }
-          />
-          <div className="sport-card" style={{ padding: 16 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 14 }}>
-              <PlayerAvatar name={me.name} photoUrl={me.photoUrl} size={60} />
+      <SectionHeader
+        title="CONFIGURAÇÕES"
+        subtitle={isDirector ? 'Painel da Diretoria • Personalização & Segurança' : 'Perfil, Tema e Notificações'}
+      />
+
+      {/* Player Personal Performance Card */}
+      {!isDirector && store.loggedInPlayer && (
+        <div className="sport-card" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+              <PlayerAvatar
+                name={store.loggedInPlayer.name}
+                photoUrl={store.loggedInPlayer.photoUrl}
+                size={52}
+              />
               <div>
-                <div style={{ fontWeight: 800, fontSize: 18 }}>{me.name}</div>
-                <div style={{ fontSize: 12.5, color: 'var(--text-secondary)', marginBottom: 6 }}>
-                  {me.linkedEmail}
+                <h3 className="font-display" style={{ margin: 0, fontSize: 24 }}>
+                  {store.loggedInPlayer.name.toUpperCase()}
+                </h3>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 2 }}>
+                  <StarRatingBadge stars={store.loggedInPlayer.stars} />
+                  <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                    {store.loggedInPlayer.linkedEmail}
+                  </span>
                 </div>
-                <StarRatingBadge stars={me.stars} compact={false} />
               </div>
             </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-              {TeamDrawEngine.playerAllPositions(store.players, me.id).map((pos) => (
-                <div
-                  key={pos.category}
-                  className="sport-card-elevated"
-                  style={{ padding: '8px 12px', minWidth: 100, flex: '1 1 100px' }}
-                >
-                  <div style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--text-secondary)' }}>
-                    {RANKING_CATEGORIES[pos.category].title.toUpperCase()}
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, marginTop: 2 }}>
-                    <span className="font-display" style={{ fontSize: 24, fontWeight: 700 }}>
-                      {pos.value}
-                    </span>
-                    <span style={{ fontSize: 12, color: 'var(--star-gold)', fontWeight: 700 }}>
-                      {pos.position}º lugar
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </div>
+            <button
+              className="btn btn-primary btn-sm"
+              onClick={() =>
+                onShare(
+                  ShareContentFactory.myStats(
+                    store.loggedInPlayer!,
+                    store.players,
+                    store.clubConfig
+                  )
+                )
+              }
+            >
+              <Share2 size={15} /> Compartilhar
+            </button>
           </div>
-        </>
-      )}
 
-      {/* 2. PWA INSTALL CARD */}
-      <SectionHeader
-        title="Instalar Aplicativo (PWA)"
-        subtitle="Acesse direto da tela inicial no Android, iOS ou Desktop"
-      />
-      <div className="sport-card" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <Smartphone size={24} color="var(--accent-red)" />
-          <div style={{ flex: 1 }}>
-            <div style={{ fontWeight: 700, fontSize: 14.5 }}>Sabadou FC na Tela Inicial</div>
-            <div style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>
-              {canInstallPwa
-                ? 'Seu navegador suporta instalação em 1 toque.'
-                : 'No iPhone/iPad (Safari), toque em Compartilhar e depois "Adicionar à Tela de Início". No Chrome/Edge, use o menu "Instalar aplicativo".'}
-            </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: 6 }}>
+            {myPositions.map((pos) => (
+              <div
+                key={pos.category}
+                className="sport-card-elevated"
+                style={{ padding: '8px 4px', textAlign: 'center' }}
+              >
+                <div style={{ fontSize: 10.5, color: 'var(--text-secondary)', fontWeight: 700 }}>
+                  {RANKING_CATEGORIES[pos.category].title.slice(0, 6)}
+                </div>
+                <div className="font-display" style={{ fontSize: 22, lineHeight: 1.1 }}>
+                  {pos.value}
+                </div>
+                <div style={{ fontSize: 10.5, color: 'var(--star-gold)', fontWeight: 700 }}>
+                  {pos.position}º
+                </div>
+              </div>
+            ))}
           </div>
         </div>
-        {canInstallPwa && (
-          <button className="btn btn-primary" onClick={onInstallPwa}>
-            <Download size={16} /> Instalar Sabadou FC Agora
-          </button>
+      )}
+
+      {/* PWA Install Card */}
+      <div className="sport-card" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <Smartphone size={18} color="var(--positive-green)" />
+          <h3 className="font-display" style={{ margin: 0, fontSize: 22 }}>
+            INSTALAR COMO APLICATIVO (PWA)
+          </h3>
+        </div>
+        {isStandalone ? (
+          <p style={{ margin: 0, fontSize: 13.5, color: 'var(--positive-green)', fontWeight: 700 }}>
+            ✓ O Sabadou FC já está instalado na sua tela inicial!
+          </p>
+        ) : installPrompt ? (
+          <>
+            <p style={{ margin: 0, fontSize: 13, color: 'var(--text-secondary)' }}>
+              Instale o Sabadou FC no seu celular ou computador para abrir em tela cheia com ícone oficial.
+            </p>
+            <button className="btn btn-green" onClick={onTriggerInstall}>
+              <Download size={17} /> Instalar Sabadou FC na Tela Inicial
+            </button>
+          </>
+        ) : (
+          <p style={{ margin: 0, fontSize: 13, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+            <strong>No iPhone (Safari):</strong> toque no botão <strong>Compartilhar</strong> e depois em{' '}
+            <strong>Adicionar à Tela de Início</strong>.<br />
+            <strong>No Android / Desktop (Chrome/Edge):</strong> abra o menu do navegador e toque em{' '}
+            <strong>Instalar aplicativo</strong>.
+          </p>
         )}
       </div>
 
-      {/* 3. THEME PICKER */}
-      <SectionHeader
-        title="Aparência do Aplicativo"
-        subtitle="Escolha entre os 3 temas oficiais do clube"
-      />
-      <div className="sport-card" style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
-        {THEME_OPTIONS.map((opt) => {
-          const active = store.session.themeMode === opt.mode;
-          return (
-            <button
-              key={opt.mode}
-              className="sport-card-elevated"
-              onClick={() => store.setThemeMode(opt.mode)}
-              style={{
-                padding: '12px 14px',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 12,
-                textAlign: 'left',
-                borderColor: active ? 'var(--accent-red)' : 'var(--border-subtle)',
-              }}
-            >
-              <span
+      {/* Theme Selector */}
+      <div className="sport-card" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <Palette size={18} color="var(--accent-red)" />
+          <h3 className="font-display" style={{ margin: 0, fontSize: 22 }}>
+            TEMA VISUAL
+          </h3>
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {themeOptions.map((opt) => {
+            const active = store.session.themeMode === opt.mode;
+            return (
+              <button
+                key={opt.mode}
+                className="sport-card-elevated"
+                onClick={() => store.setThemeMode(opt.mode)}
                 style={{
-                  width: 28,
-                  height: 28,
-                  borderRadius: '50%',
-                  background: opt.swatch,
-                  border: '2px solid var(--border-subtle)',
-                  flexShrink: 0,
+                  padding: '10px 12px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  textAlign: 'left',
+                  borderColor: active ? 'var(--accent-red)' : 'var(--border-subtle)',
+                  borderWidth: active ? 2 : 1,
                 }}
-              />
-              <div style={{ flex: 1 }}>
-                <div style={{ fontWeight: 700, fontSize: 14.5, display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <Palette size={14} /> {opt.label}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <span
+                    style={{
+                      width: 24,
+                      height: 24,
+                      borderRadius: '50%',
+                      background: opt.swatch,
+                      border: '2px solid var(--border-subtle)',
+                    }}
+                  />
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: 14 }}>{opt.title}</div>
+                    <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{opt.subtitle}</div>
+                  </div>
                 </div>
-                <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>{opt.subtitle}</div>
-              </div>
-              {active && <Check size={18} color="var(--accent-red)" />}
-            </button>
-          );
-        })}
+                {active && <span className="badge badge-red">Ativo</span>}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      {/* 4. NOTIFICATIONS */}
-      <SectionHeader title="Alertas & Notificações" subtitle="Preferências de avisos da pelada" />
-      <div className="sport-card" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 12 }}>
-        {(
-          [
-            ['notifyPollOpened', 'Aviso quando a enquete abrir'],
-            ['notifyTeamsPublished', 'Aviso quando os times forem sorteados'],
-            ['notifyPostRoundSummary', 'Resumo pós-rodada e destaques'],
-          ] as const
-        ).map(([key, label]) => (
-          <label
-            key={key}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 12,
-              cursor: 'pointer',
-            }}
-          >
-            <span style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 14 }}>
-              <Bell size={16} color="var(--text-secondary)" /> {label}
-            </span>
-            <input
-              type="checkbox"
-              checked={notif[key]}
-              onChange={(e) =>
-                store.updateNotifications({ ...notif, [key]: e.target.checked })
-              }
-              style={{ width: 18, height: 18, accentColor: '#E11D2E' }}
-            />
-          </label>
-        ))}
+      {/* Notifications */}
+      <div className="sport-card" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <Bell size={18} color="var(--star-gold)" />
+          <h3 className="font-display" style={{ margin: 0, fontSize: 22 }}>
+            ALERTAS E NOTIFICAÇÕES
+          </h3>
+        </div>
+        <ToggleRow
+          label="Aviso de Enquete Aberta"
+          checked={store.session.notifications.notifyPollOpened}
+          onChange={(v) =>
+            store.updateNotifications({ ...store.session.notifications, notifyPollOpened: v })
+          }
+        />
+        <ToggleRow
+          label="Aviso de Times Publicados"
+          checked={store.session.notifications.notifyTeamsPublished}
+          onChange={(v) =>
+            store.updateNotifications({ ...store.session.notifications, notifyTeamsPublished: v })
+          }
+        />
+        <ToggleRow
+          label="Aviso de Súmula Pós-Rodada"
+          checked={store.session.notifications.notifyPostRoundSummary}
+          onChange={(v) =>
+            store.updateNotifications({ ...store.session.notifications, notifyPostRoundSummary: v })
+          }
+        />
       </div>
 
-      {/* 5. DIRECTOR CLUB IDENTITY & SECURITY */}
+      {/* Director Identity & Master Password */}
       {isDirector && (
         <>
-          <SectionHeader
-            title="Identidade & Segurança (Diretoria)"
-            subtitle="Escudo oficial e senha de acesso"
-          />
-          <div className="sport-card" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+          <div className="sport-card" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <h3 className="font-display" style={{ margin: 0, fontSize: 22 }}>
+              IDENTIDADE DO CLUBE (ESCUDO)
+            </h3>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
               <ClubCrestLogo customCrestUrl={store.clubConfig.customCrestUrl} size={64} />
-              <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 <label className="btn btn-secondary btn-sm" style={{ cursor: 'pointer' }}>
-                  <Camera size={14} /> Trocar Escudo do Clube
+                  <Camera size={15} /> Trocar Escudo
                   <input
                     type="file"
                     accept="image/*"
@@ -244,74 +270,91 @@ export const SettingsScreen: React.FC<{
                 {store.clubConfig.customCrestUrl && (
                   <button
                     className="btn btn-outline btn-sm"
+                    disabled={store.isSyncing}
                     onClick={() => store.updateClubCrest(null)}
                   >
-                    <RotateCcw size={14} /> Restaurar Escudo Padrão
+                    <RotateCcw size={14} /> Restaurar Padrão
                   </button>
                 )}
               </div>
             </div>
-
-            {!showPwdForm ? (
-              <button className="btn btn-outline" onClick={() => setShowPwdForm(true)}>
-                <Shield size={16} /> Alterar Senha da Diretoria
-              </button>
-            ) : (
-              <form
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  const ok = await store.changeMasterPassword(curPwd, newPwd);
-                  if (ok) {
-                    setCurPwd('');
-                    setNewPwd('');
-                    setShowPwdForm(false);
-                  }
-                }}
-                style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
-              >
-                <div>
-                  <label className="field-label">Senha atual</label>
-                  <input
-                    type="password"
-                    className="input"
-                    value={curPwd}
-                    onChange={(e) => setCurPwd(e.target.value)}
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="field-label">Nova senha (mín. 4 dígitos)</label>
-                  <input
-                    type="password"
-                    className="input"
-                    value={newPwd}
-                    onChange={(e) => setNewPwd(e.target.value)}
-                    required
-                  />
-                </div>
-                <div className="grid-2">
-                  <button
-                    type="button"
-                    className="btn btn-outline"
-                    onClick={() => setShowPwdForm(false)}
-                  >
-                    Cancelar
-                  </button>
-                  <button type="submit" className="btn btn-primary" disabled={store.isSyncing}>
-                    <Lock size={15} /> Atualizar Senha
-                  </button>
-                </div>
-              </form>
-            )}
           </div>
+
+          <form
+            className="sport-card"
+            style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const ok = await store.changeMasterPassword(currentPwd, newPwd);
+              if (ok) {
+                setCurrentPwd('');
+                setNewPwd('');
+              }
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <KeyRound size={18} color="var(--accent-red)" />
+              <h3 className="font-display" style={{ margin: 0, fontSize: 22 }}>
+                SENHA MESTRA DA DIRETORIA
+              </h3>
+            </div>
+            <div>
+              <label className="field-label">Senha Atual</label>
+              <input
+                className="input"
+                type="password"
+                required
+                value={currentPwd}
+                onChange={(e) => setCurrentPwd(e.target.value)}
+              />
+            </div>
+            <div>
+              <label className="field-label">Nova Senha (mín. 4 caracteres)</label>
+              <input
+                className="input"
+                type="password"
+                required
+                minLength={4}
+                value={newPwd}
+                onChange={(e) => setNewPwd(e.target.value)}
+              />
+            </div>
+            <button type="submit" className="btn btn-primary" disabled={store.isSyncing}>
+              Alterar Senha da Diretoria
+            </button>
+          </form>
         </>
       )}
 
-      <SharePreviewModal
-        payload={sharePayload}
-        onClose={() => setSharePayload(null)}
-        onNotify={store.showToast}
-      />
+      {/* Logout */}
+      <button className="btn btn-outline" style={{ width: '100%', color: '#FF6B77' }} onClick={store.logout}>
+        <LogOut size={17} /> Sair da Conta
+      </button>
     </div>
   );
 };
+
+const ToggleRow: React.FC<{
+  label: string;
+  checked: boolean;
+  onChange: (val: boolean) => void;
+}> = ({ label, checked, onChange }) => (
+  <label
+    className="sport-card-elevated"
+    style={{
+      padding: '10px 12px',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      cursor: 'pointer',
+    }}
+  >
+    <span style={{ fontSize: 13.5, fontWeight: 600 }}>{label}</span>
+    <input
+      type="checkbox"
+      checked={checked}
+      onChange={(e) => onChange(e.target.checked)}
+      style={{ width: 18, height: 18, accentColor: 'var(--accent-red)' }}
+    />
+  </label>
+);

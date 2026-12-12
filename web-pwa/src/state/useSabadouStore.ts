@@ -90,7 +90,6 @@ export function useSabadouStore() {
     });
   }, []);
 
-  // Apply theme attribute to document root
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', session.themeMode);
     const metaTheme = document.querySelector('meta[name="theme-color"]');
@@ -102,7 +101,6 @@ export function useSabadouStore() {
     }
   }, [session.themeMode]);
 
-  // Director lockout countdown
   useEffect(() => {
     const tick = () => {
       const rem = Math.max(0, Math.ceil((session.directorLockoutUntilMs - Date.now()) / 1000));
@@ -141,8 +139,7 @@ export function useSabadouStore() {
       if (dcRes) setDuesConfig(dcRes);
       setSyncError(null);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Erro ao sincronizar com o Supabase';
-      setSyncError(msg);
+      setSyncError(err instanceof Error ? err.message : 'Erro ao sincronizar com o Supabase');
     } finally {
       setIsReady(true);
       if (!silent) setIsSyncing(false);
@@ -155,7 +152,6 @@ export function useSabadouStore() {
     return () => window.clearInterval(interval);
   }, [refreshFromCloud]);
 
-  // Derived properties
   const loggedInPlayer = useMemo(
     () => (session.loggedInPlayerId ? players.find((p) => p.id === session.loggedInPlayerId) ?? null : null),
     [players, session.loggedInPlayerId]
@@ -274,8 +270,6 @@ export function useSabadouStore() {
     players.length,
   ]);
 
-  // --- AUTH ACTIONS ---
-
   const attemptDirectorLogin = useCallback(
     (password: string) => {
       if (session.directorLockoutUntilMs > Date.now()) {
@@ -321,11 +315,7 @@ export function useSabadouStore() {
       setAuthError(null);
       const existing = players.find((p) => p.linkedEmail?.trim().toLowerCase() === email);
       if (existing) {
-        updateSession((prev) => ({
-          ...prev,
-          role: 'PLAYER',
-          loggedInPlayerId: existing.id,
-        }));
+        updateSession((prev) => ({ ...prev, role: 'PLAYER', loggedInPlayerId: existing.id }));
         setPendingPlayerEmail(null);
         setCurrentDestination('HOME');
         showToast(`Bem-vindo de volta, ${existing.name}!`);
@@ -345,11 +335,7 @@ export function useSabadouStore() {
         const fresh = await supabaseApi.fetchPlayers();
         setPlayers(fresh);
         const claimed = fresh.find((p) => p.id === playerId);
-        updateSession((prev) => ({
-          ...prev,
-          role: 'PLAYER',
-          loggedInPlayerId: playerId,
-        }));
+        updateSession((prev) => ({ ...prev, role: 'PLAYER', loggedInPlayerId: playerId }));
         setPendingPlayerEmail(null);
         setCurrentDestination('HOME');
         showToast(`Vaga vinculada com sucesso! Bem-vindo, ${claimed?.name ?? 'Atleta'}!`);
@@ -363,28 +349,16 @@ export function useSabadouStore() {
   );
 
   const logout = useCallback(() => {
-    updateSession((prev) => ({
-      ...prev,
-      role: 'NONE',
-      loggedInPlayerId: null,
-    }));
+    updateSession((prev) => ({ ...prev, role: 'NONE', loggedInPlayerId: null }));
     setPendingPlayerEmail(null);
     setCurrentDestination('HOME');
   }, [updateSession]);
 
-  // --- POPUP ACTIONS ---
-
-  const openPollFromPopup = useCallback(() => {
-    setCurrentDestination('DRAW_MATCH');
-  }, []);
-
+  const openPollFromPopup = useCallback(() => setCurrentDestination('DRAW_MATCH'), []);
   const dismissPollPopup = useCallback(
-    (sig: string) => {
-      updateSession((prev) => ({ ...prev, dismissedPollSignature: sig }));
-    },
+    (sig: string) => updateSession((prev) => ({ ...prev, dismissedPollSignature: sig })),
     [updateSession]
   );
-
   const openTeamsFromPopup = useCallback(
     (sig: string) => {
       updateSession((prev) => ({ ...prev, seenTeamsSignature: sig }));
@@ -392,14 +366,10 @@ export function useSabadouStore() {
     },
     [updateSession]
   );
-
   const dismissTeamsPopup = useCallback(
-    (sig: string) => {
-      updateSession((prev) => ({ ...prev, seenTeamsSignature: sig }));
-    },
+    (sig: string) => updateSession((prev) => ({ ...prev, seenTeamsSignature: sig })),
     [updateSession]
   );
-
   const openDuesFromPopup = useCallback(
     (sig: string) => {
       updateSession((prev) => ({ ...prev, dismissedDuesPopupSignature: sig }));
@@ -407,15 +377,10 @@ export function useSabadouStore() {
     },
     [updateSession]
   );
-
   const dismissDuesPopup = useCallback(
-    (sig: string) => {
-      updateSession((prev) => ({ ...prev, dismissedDuesPopupSignature: sig }));
-    },
+    (sig: string) => updateSession((prev) => ({ ...prev, dismissedDuesPopupSignature: sig })),
     [updateSession]
   );
-
-  // --- PLAYERS / ELENCO ---
 
   const createPlayer = useCallback(
     async (name: string, stars: number, photoFile: File | null) => {
@@ -447,18 +412,12 @@ export function useSabadouStore() {
     ) => {
       setIsSyncing(true);
       try {
-        const fields: Record<string, unknown> = {
-          nome: name.trim(),
-          estrelas: stars,
-        };
-        if (clearPhoto) {
-          fields.foto_url = null;
-        } else if (photoFile) {
+        const fields: Record<string, unknown> = { nome: name.trim(), estrelas: stars };
+        if (clearPhoto) fields.foto_url = null;
+        else if (photoFile) {
           fields.foto_url = await supabaseApi.uploadImage(photoFile, 'jogadores', `jogador_${playerId}`);
         }
-        if (unlinkEmail) {
-          fields.email_vinculado = null;
-        }
+        if (unlinkEmail) fields.email_vinculado = null;
         await supabaseApi.patchPlayer(playerId, fields);
         setPlayers(await supabaseApi.fetchPlayers());
         showToast('Perfil atualizado!');
@@ -493,8 +452,6 @@ export function useSabadouStore() {
     [players, showToast]
   );
 
-  // --- HIGHLIGHTS ---
-
   const saveHighlights = useCallback(
     async (input: SaveHighlightsInput) => {
       setIsSyncing(true);
@@ -516,17 +473,11 @@ export function useSabadouStore() {
         const updated: ClubHighlights = {
           ...current,
           roundLabel: input.roundLabel.trim() || current.roundLabel,
-          teamOfTheWeekPhotoUrl: input.clearTeamPhoto
-            ? null
-            : teamUrl ?? current.teamOfTheWeekPhotoUrl,
+          teamOfTheWeekPhotoUrl: input.clearTeamPhoto ? null : teamUrl ?? current.teamOfTheWeekPhotoUrl,
           topScorerOfDayId: input.topScorerGuest ? null : input.topScorerId,
-          topScorerPhotoUrl: input.clearTopScorerPhoto
-            ? null
-            : scorerUrl ?? current.topScorerPhotoUrl,
+          topScorerPhotoUrl: input.clearTopScorerPhoto ? null : scorerUrl ?? current.topScorerPhotoUrl,
           topAssistOfDayId: input.topAssistGuest ? null : input.topAssistId,
-          topAssistPhotoUrl: input.clearTopAssistPhoto
-            ? null
-            : assistUrl ?? current.topAssistPhotoUrl,
+          topAssistPhotoUrl: input.clearTopAssistPhoto ? null : assistUrl ?? current.topAssistPhotoUrl,
           mvpOfDayId: input.mvpGuest ? null : input.mvpId,
           mvpPhotoUrl: input.clearMvpPhoto ? null : mvpUrl ?? current.mvpPhotoUrl,
         };
@@ -552,8 +503,6 @@ export function useSabadouStore() {
     },
     [highlights, matchSummary, showToast]
   );
-
-  // --- DRAW & POLL ---
 
   const releasePoll = useCallback(
     async (question: string, yesLabel: string, noLabel: string) => {
@@ -605,10 +554,7 @@ export function useSabadouStore() {
       try {
         const current = (await supabaseApi.fetchDrawState()) ?? drawState;
         if (current.stage !== 'POLL_OPEN') return;
-        const updated: WeeklyDrawState = {
-          ...current,
-          votes: { ...current.votes, [playerId]: going },
-        };
+        const updated: WeeklyDrawState = { ...current, votes: { ...current.votes, [playerId]: going } };
         await supabaseApi.upsertDrawState(updated);
         setDrawState(updated);
         showToast(going ? 'Presença confirmada! Bora pro jogo!' : 'Ausência registrada.');
@@ -660,13 +606,11 @@ export function useSabadouStore() {
         };
         await supabaseApi.upsertDrawState(updated);
         setDrawState(updated);
-      } catch (err) {
-        showToast(err instanceof Error ? err.message : 'Erro ao remover convidado.');
       } finally {
         setIsSyncing(false);
       }
     },
-    [drawState, showToast]
+    [drawState]
   );
 
   const generateDraftTeams = useCallback(async () => {
@@ -676,7 +620,6 @@ export function useSabadouStore() {
       setPlayers(freshPlayers);
       const current = (await supabaseApi.fetchDrawState()) ?? drawState;
       const confirmed = freshPlayers.filter((p) => current.votes[p.id] === true);
-      const pairHistory = loadPairHistory();
       const recentTeams = [
         ...loadRecentTeams(),
         ...(current.stage === 'DRAFT_TEAMS' ? current.teams : []),
@@ -689,7 +632,7 @@ export function useSabadouStore() {
       const result = TeamDrawEngine.generateBalancedTeams(
         confirmed,
         current.guests,
-        pairHistory,
+        loadPairHistory(),
         recentTeams,
         recentReserves
       );
@@ -741,7 +684,7 @@ export function useSabadouStore() {
         setDrawState(updated);
         showToast(`${created.length} convidado(s) adicionado(s) e times sorteados!`);
       } catch (err) {
-        showToast(err instanceof Error ? err.message : 'Erro ao adicionar convidados e sortear.');
+        showToast(err instanceof Error ? err.message : 'Erro ao adicionar convidados.');
       } finally {
         setIsSyncing(false);
       }
@@ -784,18 +727,13 @@ export function useSabadouStore() {
         memberKeys: t.memberKeys.filter((k) => k !== memberKey),
       }));
       const nextReserves = current.reserves.filter((k) => k !== memberKey);
-      if (!targetTeamId) {
-        nextReserves.push(memberKey);
-      } else {
+      if (!targetTeamId) nextReserves.push(memberKey);
+      else {
         const target = nextTeams.find((t) => t.id === targetTeamId);
         if (target) target.memberKeys.push(memberKey);
         else nextReserves.push(memberKey);
       }
-      const updated: WeeklyDrawState = {
-        ...current,
-        teams: nextTeams,
-        reserves: nextReserves,
-      };
+      const updated: WeeklyDrawState = { ...current, teams: nextTeams, reserves: nextReserves };
       await supabaseApi.upsertDrawState(updated);
       setDrawState(updated);
     },
@@ -828,9 +766,7 @@ export function useSabadouStore() {
       setDrawState(updatedDraw);
       setMatchSummary(updatedSummary);
 
-      // Update annual teammate variety history
-      const nextHistory = TeamDrawEngine.recordTeamsInHistory(loadPairHistory(), updatedDraw.teams);
-      savePairHistory(nextHistory);
+      savePairHistory(TeamDrawEngine.recordTeamsInHistory(loadPairHistory(), updatedDraw.teams));
       saveRecentTeams(updatedDraw.teams);
       saveRecentReserves(updatedDraw.reserves);
       showToast('Times publicados para toda a pelada!');
@@ -852,8 +788,6 @@ export function useSabadouStore() {
       setIsSyncing(true);
       try {
         const curSummary = (await supabaseApi.fetchMatchSummary()) ?? matchSummary;
-        const guestSnapshot =
-          drawState.guests.length > 0 ? drawState.guests : curSummary.guestSnapshot;
         const nextSummary: MatchSummary = {
           ...curSummary,
           teams: updatedTeams,
@@ -861,7 +795,7 @@ export function useSabadouStore() {
           playerAssists,
           guestGoals,
           guestAssists,
-          guestSnapshot,
+          guestSnapshot: drawState.guests.length > 0 ? drawState.guests : curSummary.guestSnapshot,
         };
         const nextDraw: WeeklyDrawState = { ...drawState, teams: updatedTeams };
         await supabaseApi.upsertMatchSummary(nextSummary);
@@ -897,7 +831,6 @@ export function useSabadouStore() {
         const byId = new Map<number, Player>(freshPlayers.map((p) => [p.id, { ...p }]));
         const touched = new Set<number>();
 
-        // Accumulate cumulative stats ONLY for registered mensalistas (P:<id>)
         for (const team of updatedTeams) {
           for (const key of team.memberKeys) {
             if (key.startsWith('P:')) {
@@ -942,7 +875,6 @@ export function useSabadouStore() {
           })
         );
 
-        // Compute weekly top scorer & top assist across BOTH mensalistas AND guests
         const guestMap = new Map<string, GuestParticipant>(
           [...drawState.guests, ...curSummary.guestSnapshot].map((g) => [g.id, g])
         );
@@ -1038,10 +970,7 @@ export function useSabadouStore() {
   const resetWeeklyCycle = useCallback(async () => {
     setIsSyncing(true);
     try {
-      const freshDraw: WeeklyDrawState = {
-        ...SeedData.initialDrawState(),
-        stage: 'AWAITING_RELEASE',
-      };
+      const freshDraw: WeeklyDrawState = { ...SeedData.initialDrawState(), stage: 'AWAITING_RELEASE' };
       await supabaseApi.upsertDrawState(freshDraw);
       setDrawState(freshDraw);
       showToast('Ciclo semanal reiniciado! Pronto para a próxima pelada.');
@@ -1052,8 +981,6 @@ export function useSabadouStore() {
     }
   }, [showToast]);
 
-  // --- MENSALIDADES ---
-
   const updateDuesConfig = useCallback(
     async (title: string, description: string, pixKey: string, billingMessageTemplate: string) => {
       setIsSyncing(true);
@@ -1063,8 +990,7 @@ export function useSabadouStore() {
           title: title.trim() || duesConfig.title,
           description: description.trim(),
           pixKey: pixKey.trim(),
-          billingMessageTemplate:
-            billingMessageTemplate.trim() || duesConfig.billingMessageTemplate,
+          billingMessageTemplate: billingMessageTemplate.trim() || duesConfig.billingMessageTemplate,
         };
         await supabaseApi.upsertDuesConfig(updated);
         setDuesConfig(updated);
@@ -1138,10 +1064,7 @@ export function useSabadouStore() {
     async (playerId: number) => {
       setIsSyncing(true);
       try {
-        await supabaseApi.patchPlayer(playerId, {
-          pago_ate_mes: null,
-          tipo_plano: DuesEngine.PLAN_MENSAL,
-        });
+        await supabaseApi.patchPlayer(playerId, { pago_ate_mes: null, tipo_plano: DuesEngine.PLAN_MENSAL });
         setPlayers(await supabaseApi.fetchPlayers());
         showToast('Mensalidade reaberta como pendente.');
       } finally {
@@ -1155,9 +1078,7 @@ export function useSabadouStore() {
     async (playerId: number, badge: string | null) => {
       setIsSyncing(true);
       try {
-        await supabaseApi.patchPlayer(playerId, {
-          badge_devedor: badge?.trim() ? badge.trim() : null,
-        });
+        await supabaseApi.patchPlayer(playerId, { badge_devedor: badge?.trim() || null });
         setPlayers(await supabaseApi.fetchPlayers());
         showToast(badge?.trim() ? 'Selo aplicado ao atleta!' : 'Selo removido.');
       } finally {
@@ -1171,9 +1092,7 @@ export function useSabadouStore() {
     async (playerId: number, whatsapp: string | null) => {
       setIsSyncing(true);
       try {
-        await supabaseApi.patchPlayer(playerId, {
-          whatsapp: whatsapp?.trim() ? whatsapp.trim() : null,
-        });
+        await supabaseApi.patchPlayer(playerId, { whatsapp: whatsapp?.trim() || null });
         setPlayers(await supabaseApi.fetchPlayers());
         showToast('WhatsApp do atleta salvo!');
       } finally {
@@ -1183,19 +1102,13 @@ export function useSabadouStore() {
     [showToast]
   );
 
-  // --- SETTINGS ---
-
   const setThemeMode = useCallback(
-    (mode: AppThemeMode) => {
-      updateSession((prev) => ({ ...prev, themeMode: mode }));
-    },
+    (mode: AppThemeMode) => updateSession((prev) => ({ ...prev, themeMode: mode })),
     [updateSession]
   );
 
   const updateNotifications = useCallback(
-    (notifications: NotificationSettings) => {
-      updateSession((prev) => ({ ...prev, notifications }));
-    },
+    (notifications: NotificationSettings) => updateSession((prev) => ({ ...prev, notifications })),
     [updateSession]
   );
 
@@ -1203,9 +1116,7 @@ export function useSabadouStore() {
     async (file: File | null) => {
       setIsSyncing(true);
       try {
-        const uploadedUrl = file
-          ? await supabaseApi.uploadImage(file, 'identidade', 'escudo')
-          : null;
+        const uploadedUrl = file ? await supabaseApi.uploadImage(file, 'identidade', 'escudo') : null;
         const updated: ClubConfig = { ...clubConfig, customCrestUrl: uploadedUrl };
         await supabaseApi.upsertClubConfig(updated);
         setClubConfig(updated);

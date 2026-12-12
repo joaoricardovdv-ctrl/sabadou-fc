@@ -44,7 +44,6 @@ export async function renderShareCardCanvas(payload: ShareContentPayload): Promi
   canvas.height = height;
   const ctx = canvas.getContext('2d')!;
 
-  // 1. Background gradient + pitch geometry
   const grad = ctx.createLinearGradient(0, 0, 0, height);
   grad.addColorStop(0, '#132054');
   grad.addColorStop(0.55, '#0B1333');
@@ -63,11 +62,9 @@ export async function renderShareCardCanvas(payload: ShareContentPayload): Promi
   ctx.lineTo(width - 44, height / 2);
   ctx.stroke();
 
-  // Top club red accent bar
   ctx.fillStyle = '#E11D2E';
   ctx.fillRect(0, 0, width, 14);
 
-  // 2. Club Crest + Header
   const crestImg =
     (payload.customCrestUrl ? await loadImage(payload.customCrestUrl) : null) ??
     (await loadImage('/icons/sabadou-crest.png'));
@@ -94,7 +91,6 @@ export async function renderShareCardCanvas(payload: ShareContentPayload): Promi
   ctx.font = '600 24px "Plus Jakarta Sans", sans-serif';
   ctx.fillText(ellipsize(ctx, payload.subtitle.toUpperCase(), width - 250), 190, 144);
 
-  // 3. Badge pill
   const badgeText = payload.badge.toUpperCase();
   ctx.font = '700 30px "Barlow Condensed", sans-serif';
   const badgeW = ctx.measureText(badgeText).width + 52;
@@ -104,7 +100,6 @@ export async function renderShareCardCanvas(payload: ShareContentPayload): Promi
   ctx.fillStyle = '#FFFFFF';
   ctx.fillText(badgeText, 94, 236);
 
-  // 4. Hero Photo
   let cursorY = 278;
   const heroImg = payload.heroPhotoUrl ? await loadImage(payload.heroPhotoUrl) : null;
   if (heroImg) {
@@ -135,7 +130,6 @@ export async function renderShareCardCanvas(payload: ShareContentPayload): Promi
     cursorY += 28;
   }
 
-  // 5. Title + Stat Highlight
   ctx.fillStyle = '#FFFFFF';
   ctx.font = '700 68px "Barlow Condensed", sans-serif';
   ctx.fillText(ellipsize(ctx, payload.title, width - 136), 68, cursorY + 46);
@@ -150,7 +144,6 @@ export async function renderShareCardCanvas(payload: ShareContentPayload): Promi
     cursorY += 16;
   }
 
-  // 6. Rows
   for (const row of payload.rows.slice(0, 5)) {
     if (cursorY + 86 >= height - 110) break;
     ctx.fillStyle = '#192866';
@@ -184,7 +177,6 @@ export async function renderShareCardCanvas(payload: ShareContentPayload): Promi
     cursorY += 98;
   }
 
-  // 7. Footer
   ctx.fillStyle = '#E11D2E';
   ctx.fillRect(68, height - 92, 64, 5);
   ctx.fillStyle = '#94A7CE';
@@ -222,11 +214,10 @@ export async function shareOrDownloadCard(
     return 'shared';
   }
 
-  // Fallback: copy caption & download PNG image cleanly
   try {
     await navigator.clipboard.writeText(caption);
   } catch {
-    // ignore clipboard fallback failure
+    // ignore
   }
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');

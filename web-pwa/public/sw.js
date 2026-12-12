@@ -31,10 +31,8 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
-  // Never intercept Supabase live API calls
   if (url.hostname.includes('supabase.co')) return;
 
-  // Navigation requests: network first with offline fallback
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request)
@@ -48,7 +46,6 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Static assets: cache first, updating in background
   if (url.origin === self.location.origin) {
     event.respondWith(
       caches.match(request).then((cached) => {

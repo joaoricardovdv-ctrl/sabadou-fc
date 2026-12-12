@@ -170,9 +170,7 @@ export const ShareContentFactory = {
       category: 'TEAM_OF_THE_WEEK',
       badge: 'TIME DA SEMANA',
       title: winner?.name ?? highlights.roundLabel,
-      subtitle: winner
-        ? `${highlights.roundLabel} • ${clubConfig.clubName}`
-        : clubConfig.clubName,
+      subtitle: winner ? `${highlights.roundLabel} • ${clubConfig.clubName}` : clubConfig.clubName,
       heroPhotoUrl: highlights.teamOfTheWeekPhotoUrl,
       customCrestUrl: clubConfig.customCrestUrl,
       statHighlight: winnerStats ?? 'ELENCO DESTAQUE',
@@ -219,8 +217,7 @@ export const ShareContentFactory = {
             stars: guestHighlight.stars,
             isGuest: true,
             guestId: guestHighlight.guestId,
-            weeklyGoals:
-              matchSummary.guestGoals[guestHighlight.guestId] ?? guestHighlight.goalsInRound,
+            weeklyGoals: matchSummary.guestGoals[guestHighlight.guestId] ?? guestHighlight.goalsInRound,
             weeklyAssists:
               matchSummary.guestAssists[guestHighlight.guestId] ?? guestHighlight.assistsInRound,
           }
@@ -345,11 +342,7 @@ export const ShareContentFactory = {
           : `★ ${(mvp?.stars ?? 0).toFixed(1)}`,
     });
 
-    const lines = [
-      '📣 DESTAQUES DA SEMANA • SABADOU FC',
-      `📅 ${highlights.roundLabel}`,
-      '',
-    ];
+    const lines = ['📣 DESTAQUES DA SEMANA • SABADOU FC', `📅 ${highlights.roundLabel}`, ''];
     if (winner) {
       lines.push(`🏆 Time da Semana: ${winner.name} (${winner.wins}V • ${winner.draws}E • ${winner.losses}D)`);
     }

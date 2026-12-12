@@ -3,11 +3,10 @@ import ReactDOM from 'react-dom/client';
 import { App } from './App';
 import './styles/theme.css';
 
-// Register Service Worker for PWA installability & offline app shell
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').catch(() => {
-      // Service worker registration optional in local dev
+      // Service worker registration is optional in non-HTTPS dev contexts
     });
   });
 }

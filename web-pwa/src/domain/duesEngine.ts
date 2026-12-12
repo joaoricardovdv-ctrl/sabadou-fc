@@ -8,33 +8,13 @@ export interface PlayerDuesStatus {
 }
 
 const MONTH_NAMES_PT = [
-  'Janeiro',
-  'Fevereiro',
-  'Março',
-  'Abril',
-  'Maio',
-  'Junho',
-  'Julho',
-  'Agosto',
-  'Setembro',
-  'Outubro',
-  'Novembro',
-  'Dezembro',
+  'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
+  'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro',
 ];
 
 const MONTH_SHORT_PT = [
-  'Jan',
-  'Fev',
-  'Mar',
-  'Abr',
-  'Mai',
-  'Jun',
-  'Jul',
-  'Ago',
-  'Set',
-  'Out',
-  'Nov',
-  'Dez',
+  'Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun',
+  'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez',
 ];
 
 const YM_REGEX = /^(\d{4})-(0[1-9]|1[0-2])$/;
@@ -53,9 +33,7 @@ export const DuesEngine = {
   ],
 
   currentYearMonth(date: Date = new Date()): string {
-    const y = date.getFullYear();
-    const m = String(date.getMonth() + 1).padStart(2, '0');
-    return `${y}-${m}`;
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
   },
 
   isValidYearMonth(ym: string | null | undefined): boolean {
@@ -64,15 +42,13 @@ export const DuesEngine = {
 
   parseYearMonth(ym: string): [number, number] | null {
     const match = YM_REGEX.exec(ym.trim());
-    if (!match) return null;
-    return [Number(match[1]), Number(match[2])];
+    return match ? [Number(match[1]), Number(match[2])] : null;
   },
 
   addMonths(yearMonth: string, monthsToAdd: number): string {
     const parsed = this.parseYearMonth(yearMonth);
     if (!parsed) return yearMonth;
-    const [year, month] = parsed;
-    const total = year * 12 + (month - 1) + monthsToAdd;
+    const total = parsed[0] * 12 + (parsed[1] - 1) + monthsToAdd;
     const targetYear = Math.floor(total / 12);
     const targetMonth = (((total % 12) + 12) % 12) + 1;
     return `${String(targetYear).padStart(4, '0')}-${String(targetMonth).padStart(2, '0')}`;
@@ -87,17 +63,15 @@ export const DuesEngine = {
 
   formatMonthFullPtBr(ym: string): string {
     const parsed = this.parseYearMonth(ym);
-    if (!parsed) return ym;
-    return `${MONTH_NAMES_PT[parsed[1] - 1]}/${parsed[0]}`;
+    return parsed ? `${MONTH_NAMES_PT[parsed[1] - 1]}/${parsed[0]}` : ym;
   },
 
   formatMonthShortPtBr(ym: string): string {
     const parsed = this.parseYearMonth(ym);
-    if (!parsed) return ym;
-    return `${MONTH_SHORT_PT[parsed[1] - 1]}/${parsed[0]}`;
+    return parsed ? `${MONTH_SHORT_PT[parsed[1] - 1]}/${parsed[0]}` : ym;
   },
 
-  evaluateStatus(player: Player, currentYm: string = this.currentYearMonth()): PlayerDuesStatus {
+  evaluateStatus(player: Player, currentYm: string = DuesEngine.currentYearMonth()): PlayerDuesStatus {
     const paidUntil =
       player.paidUntilMonth && this.isValidYearMonth(player.paidUntilMonth)
         ? player.paidUntilMonth.trim()
@@ -133,17 +107,11 @@ export const DuesEngine = {
         ? `Quitado até ${this.formatMonthShortPtBr(paidUntil)}`
         : `Quitado • ${this.formatMonthShortPtBr(currentYm)}`;
 
-    return {
-      isPaid: true,
-      statusBadge,
-      detailSubtitle,
-      extraMonthsAhead: diff,
-    };
+    return { isPaid: true, statusBadge, detailSubtitle, extraMonthsAhead: diff };
   },
 
   computePaidUntilForAdvanceMonths(currentYm: string, totalMonths: number): string {
-    const safe = Math.min(24, Math.max(1, totalMonths));
-    return this.addMonths(currentYm, safe - 1);
+    return this.addMonths(currentYm, Math.min(24, Math.max(1, totalMonths)) - 1);
   },
 
   computePaidUntilForFullYear(currentYm: string): string {
@@ -153,17 +121,13 @@ export const DuesEngine = {
   renderBillingMessage(
     player: Player,
     config: DuesConfig,
-    currentYm: string = this.currentYearMonth(),
+    currentYm: string = DuesEngine.currentYearMonth(),
     customTemplate?: string
   ): string {
-    const template =
-      customTemplate && customTemplate.trim().length > 0
-        ? customTemplate
-        : config.billingMessageTemplate;
-    const monthLabel = this.formatMonthFullPtBr(currentYm);
+    const template = customTemplate?.trim() ? customTemplate : config.billingMessageTemplate;
     return template
       .replace(/\{nome\}/gi, player.name)
-      .replace(/\{mes\}/gi, monthLabel)
+      .replace(/\{mes\}/gi, this.formatMonthFullPtBr(currentYm))
       .replace(/\{pix\}/gi, config.pixKey);
   },
 
@@ -171,8 +135,7 @@ export const DuesEngine = {
     if (!raw) return '';
     const digits = raw.replace(/\D/g, '');
     if (!digits) return '';
-    if (digits.length === 10 || digits.length === 11) return `55${digits}`;
-    return digits;
+    return digits.length === 10 || digits.length === 11 ? `55${digits}` : digits;
   },
 
   buildWhatsappUrl(rawPhone: string | null | undefined, message: string): string {
@@ -189,7 +152,7 @@ export const DuesEngine = {
   buildPendingGroupListMessage(
     players: Player[],
     config: DuesConfig,
-    currentYm: string = this.currentYearMonth()
+    currentYm: string = DuesEngine.currentYearMonth()
   ): string {
     const pending = players
       .filter((p) => !this.evaluateStatus(p, currentYm).isPaid)
@@ -200,23 +163,19 @@ export const DuesEngine = {
       return `✅ *${config.title}* (${monthLabel})\n\n🎉 Todos os atletas estão em dia com a mensalidade deste mês! Valeu, rapaziada! ⚽🔥`;
     }
 
-    const lines: string[] = [
+    const lines = [
       `⚽ *${config.title || 'MENSALIDADE SABADOU FC'}*`,
       `📅 Referência: *${monthLabel}*`,
       `📋 Pendentes (${pending.length}/${players.length}):`,
       '',
     ];
     pending.forEach((p, idx) => {
-      const badge = p.debtorBadge && p.debtorBadge.trim() ? ` — ${p.debtorBadge.trim()}` : ' — ⚠️ Pendente';
+      const badge = p.debtorBadge?.trim() ? ` — ${p.debtorBadge.trim()}` : ' — ⚠️ Pendente';
       lines.push(`${idx + 1}. ${p.name}${badge}`);
     });
-    lines.push('');
-    lines.push(`💳 *Chave Pix:* ${config.pixKey}`);
-    if (config.description.trim()) {
-      lines.push(`ℹ️ ${config.description.trim()}`);
-    }
-    lines.push('');
-    lines.push('Enviem o comprovante no grupo assim que pagar! 🙌');
+    lines.push('', `💳 *Chave Pix:* ${config.pixKey}`);
+    if (config.description.trim()) lines.push(`ℹ️ ${config.description.trim()}`);
+    lines.push('', 'Enviem o comprovante no grupo assim que pagar! 🙌');
     return lines.join('\n');
   },
 };

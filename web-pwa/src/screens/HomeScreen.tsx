@@ -1,18 +1,16 @@
 import React, { useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   Award,
+  Calendar,
   Camera,
-  ChevronRight,
   Copy,
   Edit3,
-  FileText,
-  Handshake,
   Share2,
-  Shuffle,
   Sparkles,
-  Trash2,
+  Target,
   Trophy,
-  Vote,
+  Upload,
   Wallet,
   X,
 } from 'lucide-react';
@@ -20,21 +18,16 @@ import { PlayerAvatar, SectionHeader, StarRatingBadge } from '../components/Club
 import { DuesEngine } from '../domain/duesEngine';
 import { TeamDrawEngine } from '../domain/teamDrawEngine';
 import { ShareContentFactory, type ShareContentPayload } from '../share/shareModels';
-import { SharePreviewModal } from '../share/SharePreviewModal';
-import type { SabadouStore } from '../state/useSabadouStore';
+import type { SabadouStore, SaveHighlightsInput } from '../state/useSabadouStore';
 import type { HighlightDisplaySubject, WeeklyGuestHighlight } from '../types/models';
 
-type CandidateOption = {
-  value: string; // "" | "P:<id>" | "G:<id>"
-  label: string;
-  isGuest: boolean;
-  playerId: number | null;
-  guest: WeeklyGuestHighlight | null;
-};
+interface HomeScreenProps {
+  store: SabadouStore;
+  onShare: (payload: ShareContentPayload) => void;
+}
 
-export const HomeScreen: React.FC<{ store: SabadouStore }> = ({ store }) => {
+export const HomeScreen: React.FC<HomeScreenProps> = ({ store, onShare }) => {
   const isDirector = store.session.role === 'DIRECTOR';
-  const [sharePayload, setSharePayload] = useState<ShareContentPayload | null>(null);
   const [showEditModal, setShowEditModal] = useState(false);
 
   const playersById = useMemo(
@@ -42,17 +35,12 @@ export const HomeScreen: React.FC<{ store: SabadouStore }> = ({ store }) => {
     [store.players]
   );
 
-  const topScorerPlayer = store.highlights.topScorerOfDayId
-    ? playersById.get(store.highlights.topScorerOfDayId) ?? null
-    : null;
-  const topAssistPlayer = store.highlights.topAssistOfDayId
-    ? playersById.get(store.highlights.topAssistOfDayId) ?? null
-    : null;
-  const mvpPlayer = store.highlights.mvpOfDayId
-    ? playersById.get(store.highlights.mvpOfDayId) ?? null
-    : null;
+  const winnerTeam = useMemo(
+    () => TeamDrawEngine.winningTeamOfRound(store.matchSummary),
+    [store.matchSummary]
+  );
 
-  const topScorerSubject = useMemo(
+  const topScorer = useMemo(
     () =>
       ShareContentFactory.resolveHighlightSubject(
         store.highlights.topScorerOfDayId,
@@ -63,7 +51,7 @@ export const HomeScreen: React.FC<{ store: SabadouStore }> = ({ store }) => {
     [store.highlights.topScorerOfDayId, store.matchSummary, playersById]
   );
 
-  const topAssistSubject = useMemo(
+  const topAssist = useMemo(
     () =>
       ShareContentFactory.resolveHighlightSubject(
         store.highlights.topAssistOfDayId,
@@ -74,7 +62,7 @@ export const HomeScreen: React.FC<{ store: SabadouStore }> = ({ store }) => {
     [store.highlights.topAssistOfDayId, store.matchSummary, playersById]
   );
 
-  const mvpSubject = useMemo(
+  const mvp = useMemo(
     () =>
       ShareContentFactory.resolveHighlightSubject(
         store.highlights.mvpOfDayId,
@@ -85,111 +73,272 @@ export const HomeScreen: React.FC<{ store: SabadouStore }> = ({ store }) => {
     [store.highlights.mvpOfDayId, store.matchSummary, playersById]
   );
 
-  const winningTeam = useMemo(
-    () => TeamDrawEngine.winningTeamOfRound(store.matchSummary),
-    [store.matchSummary]
-  );
-
   const copyPix = async () => {
     try {
       await navigator.clipboard.writeText(store.duesConfig.pixKey);
-      store.showToast(`Chave Pix copiada: ${store.duesConfig.pixKey}`);
+      store.showToast('Chave Pix copiada! Cole no app do seu banco.');
     } catch {
-      store.showToast('Copie a chave Pix manualmente na aba Mensalidades.');
+      store.showToast('Não foi possível copiar automaticamente.');
     }
   };
 
-  const monthLabel = DuesEngine.formatMonthFullPtBr(store.currentYearMonth);
-  const popup = store.activeHomePopup;
-
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      {/* 0. DUES ALERT BANNER */}
+      {/* Smart Popups */}
+      {store.activeHomePopup.type === 'UNVOTED_POLL' && (
+        <div className="overlay">
+          <div className="modal-card">
+            <span className="badge badge-green">ENQUETE ABERTA</span>
+            <h3 className="font-display" style={{ margin: '10px 0 6px', fontSize: 28 }}>
+              HORA DE CONFIRMAR PRESENÇA!
+            </h3>
+            <p style={{ margin: '0 0 12px', color: 'var(--text-secondary)', fontSize: 14 }}>
+              {store.activeHomePopup.question}
+            </p>
+            <div className="sport-card-elevated" style={{ padding: 12, marginBottom: 16, fontSize: 13.5 }}>
+              Já temos <strong>{store.activeHomePopup.confirmedCount}</strong> atletas confirmados para a pelada.
+            </div>
+            <div style={{ display: 'flex', gap: 10 }}>
+              <button
+                className="btn btn-secondary"
+                style={{ flex: 1 }}
+                onClick={() => store.dismissPollPopup(store.activeHomePopup.type === 'UNVOTED_POLL' ? store.activeHomePopup.signature : '')}
+              >
+                Depois
+              </button>
+              <button className="btn btn-primary" style={{ flex: 1 }} onClick={store.openPollFromPopup}>
+                Votar Agora
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {store.activeHomePopup.type === 'TEAMS_DRAWN_UNSEEN' && (
+        <div className="overlay">
+          <div className="modal-card">
+            <span className="badge badge-gold">TIMES PUBLICADOS</span>
+            <h3 className="font-display" style={{ margin: '10px 0 6px', fontSize: 28 }}>
+              SAIU O SORTEIO DA RODADA!
+            </h3>
+            <p style={{ margin: '0 0 12px', color: 'var(--text-secondary)', fontSize: 14 }}>
+              {store.activeHomePopup.roundLabel} • {store.activeHomePopup.teamsCount} equipes escaladas.
+            </p>
+            {store.activeHomePopup.playerTeamName && (
+              <div className="sport-card-elevated" style={{ padding: 14, marginBottom: 16 }}>
+                <div style={{ fontSize: 12, color: 'var(--text-secondary)', textTransform: 'uppercase', fontWeight: 700 }}>
+                  Seu time nesta rodada
+                </div>
+                <div className="font-display" style={{ fontSize: 26, color: 'var(--star-gold)' }}>
+                  {store.activeHomePopup.playerTeamName}
+                </div>
+              </div>
+            )}
+            <div style={{ display: 'flex', gap: 10 }}>
+              <button
+                className="btn btn-secondary"
+                style={{ flex: 1 }}
+                onClick={() => store.dismissTeamsPopup(store.activeHomePopup.type === 'TEAMS_DRAWN_UNSEEN' ? store.activeHomePopup.signature : '')}
+              >
+                Fechar
+              </button>
+              <button
+                className="btn btn-primary"
+                style={{ flex: 1 }}
+                onClick={() => store.openTeamsFromPopup(store.activeHomePopup.type === 'TEAMS_DRAWN_UNSEEN' ? store.activeHomePopup.signature : '')}
+              >
+                Ver Escalação
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {store.activeHomePopup.type === 'PLAYER_DUES_PENDING' && (
+        <div className="overlay">
+          <div className="modal-card">
+            <span className="badge badge-red">MENSALIDADE EM ABERTO</span>
+            <h3 className="font-display" style={{ margin: '10px 0 6px', fontSize: 28 }}>
+              MENSALIDADE DE {store.activeHomePopup.monthLabel.toUpperCase()}
+            </h3>
+            <p style={{ margin: '0 0 12px', color: 'var(--text-secondary)', fontSize: 14 }}>
+              Sua mensalidade deste mês ainda consta como pendente. Você pode copiar a Chave Pix agora mesmo!
+            </p>
+            {store.activeHomePopup.debtorBadge && (
+              <div className="badge badge-amber" style={{ marginBottom: 12 }}>
+                {store.activeHomePopup.debtorBadge}
+              </div>
+            )}
+            <div className="sport-card-elevated" style={{ padding: 12, marginBottom: 16, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: 11, color: 'var(--text-secondary)', fontWeight: 700 }}>CHAVE PIX</div>
+                <div style={{ fontWeight: 700, fontSize: 14, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {store.activeHomePopup.pixKey}
+                </div>
+              </div>
+              <button className="btn btn-secondary btn-sm" onClick={copyPix}>
+                <Copy size={15} /> Copiar
+              </button>
+            </div>
+            <div style={{ display: 'flex', gap: 10 }}>
+              <button
+                className="btn btn-secondary"
+                style={{ flex: 1 }}
+                onClick={() => store.dismissDuesPopup(store.activeHomePopup.type === 'PLAYER_DUES_PENDING' ? store.activeHomePopup.signature : '')}
+              >
+                Lembrar Depois
+              </button>
+              <button
+                className="btn btn-primary"
+                style={{ flex: 1 }}
+                onClick={() => store.openDuesFromPopup(store.activeHomePopup.type === 'PLAYER_DUES_PENDING' ? store.activeHomePopup.signature : '')}
+              >
+                Abrir Mensalidades
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {store.activeHomePopup.type === 'DIRECTOR_DUES_PENDING' && (
+        <div className="overlay">
+          <div className="modal-card">
+            <span className="badge badge-amber">FINANCEIRO • DIRETORIA</span>
+            <h3 className="font-display" style={{ margin: '10px 0 6px', fontSize: 28 }}>
+              {store.activeHomePopup.pendingCount} MENSALIDADES PENDENTES
+            </h3>
+            <p style={{ margin: '0 0 16px', color: 'var(--text-secondary)', fontSize: 14 }}>
+              Em <strong>{store.activeHomePopup.monthLabel}</strong>, {store.activeHomePopup.pendingCount} de{' '}
+              {store.activeHomePopup.totalCount} atletas ainda estão em aberto. Deseja conferir a lista ou enviar cobrança?
+            </p>
+            <div style={{ display: 'flex', gap: 10 }}>
+              <button
+                className="btn btn-secondary"
+                style={{ flex: 1 }}
+                onClick={() => store.dismissDuesPopup(store.activeHomePopup.type === 'DIRECTOR_DUES_PENDING' ? store.activeHomePopup.signature : '')}
+              >
+                Agora Não
+              </button>
+              <button
+                className="btn btn-primary"
+                style={{ flex: 1 }}
+                onClick={() => store.openDuesFromPopup(store.activeHomePopup.type === 'DIRECTOR_DUES_PENDING' ? store.activeHomePopup.signature : '')}
+              >
+                Gerenciar Mensalidades
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Persistent Dues Banner */}
       {!isDirector && store.isLoggedInPlayerDuesPending && (
         <div
           className="sport-card"
           style={{
             padding: 14,
-            borderColor: 'rgba(225,29,46,0.6)',
+            borderColor: 'rgba(225,29,46,0.55)',
             background: 'linear-gradient(135deg, rgba(225,29,46,0.16), var(--card-bg))',
             display: 'flex',
-            flexDirection: 'column',
-            gap: 10,
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 12,
+            flexWrap: 'wrap',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <Wallet size={20} color="var(--accent-red)" />
-              <div>
-                <div style={{ fontWeight: 800, fontSize: 14 }}>
-                  Mensalidade de {monthLabel} em aberto
-                </div>
-                <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-                  Chave Pix: {store.duesConfig.pixKey}
-                </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+            <Wallet size={22} color="var(--accent-red)" />
+            <div>
+              <div style={{ fontWeight: 700, fontSize: 14 }}>
+                Mensalidade de {DuesEngine.formatMonthShortPtBr(store.currentYearMonth)} pendente
+              </div>
+              <div style={{ fontSize: 12.5, color: 'var(--text-secondary)' }}>
+                {store.loggedInPlayer?.debtorBadge
+                  ? `${store.loggedInPlayer.debtorBadge} • Copie o Pix em 1 toque`
+                  : 'Abra Mensalidades para copiar o Pix do clube'}
               </div>
             </div>
-            {store.loggedInPlayer?.debtorBadge && (
-              <span className="badge badge-red">{store.loggedInPlayer.debtorBadge}</span>
-            )}
           </div>
-          <div className="grid-2">
-            <button className="btn btn-primary btn-sm" onClick={copyPix}>
-              <Copy size={14} /> Copiar Pix
-            </button>
-            <button
-              className="btn btn-secondary btn-sm"
-              onClick={() => store.setCurrentDestination('DUES')}
-            >
-              Ver Mensalidades <ChevronRight size={14} />
-            </button>
-          </div>
+          <button className="btn btn-primary btn-sm" onClick={() => store.setCurrentDestination('DUES')}>
+            Pagar via Pix
+          </button>
         </div>
       )}
 
       {isDirector && store.pendingDuesPlayers.length > 0 && (
-        <button
+        <div
           className="sport-card"
-          onClick={() => store.setCurrentDestination('DUES')}
           style={{
-            width: '100%',
-            padding: '13px 16px',
-            borderColor: 'rgba(245,158,11,0.55)',
+            padding: 14,
+            borderColor: 'rgba(245,158,11,0.5)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            textAlign: 'left',
+            gap: 12,
+            flexWrap: 'wrap',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <Wallet size={20} color="var(--draw-amber)" />
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <AlertTriangle size={20} color="var(--draw-amber)" />
             <div>
               <div style={{ fontWeight: 700, fontSize: 14 }}>
-                {store.pendingDuesPlayers.length} mensalista(s) pendente(s) em {monthLabel}
+                {store.pendingDuesPlayers.length} jogadores com mensalidade pendente em{' '}
+                {DuesEngine.formatMonthShortPtBr(store.currentYearMonth)}
               </div>
               <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-                Toque para dar baixa, aplicar selos ou cobrar no WhatsApp
+                Dê baixa ou envie cobrança em 1 clique pelo WhatsApp
               </div>
             </div>
           </div>
-          <ChevronRight size={18} color="var(--text-secondary)" />
-        </button>
+          <button className="btn btn-secondary btn-sm" onClick={() => store.setCurrentDestination('DUES')}>
+            Ver Mensalidades
+          </button>
+        </div>
       )}
 
-      {/* 1. HERO TIME DA SEMANA */}
+      {/* Header + Actions */}
+      <SectionHeader
+        title="RESUMO DA SEMANA"
+        subtitle={store.highlights.roundLabel}
+        trailing={
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button
+              className="btn btn-secondary btn-sm"
+              onClick={() =>
+                onShare(
+                  ShareContentFactory.weeklyHighlightsOverview(
+                    store.highlights,
+                    store.matchSummary,
+                    store.clubConfig,
+                    store.players
+                  )
+                )
+              }
+            >
+              <Share2 size={15} /> Resumo
+            </button>
+            {isDirector && (
+              <button className="btn btn-primary btn-sm" onClick={() => setShowEditModal(true)}>
+                <Edit3 size={15} /> Editar
+              </button>
+            )}
+          </div>
+        }
+      />
+
+      {/* Hero Card: Time da Semana */}
       <div className="sport-card">
         <div
           style={{
             position: 'relative',
-            minHeight: store.highlights.teamOfTheWeekPhotoUrl ? 230 : 170,
-            background: 'linear-gradient(135deg, #132054 0%, #192866 60%, #0B1333 100%)',
+            minHeight: 220,
+            background: 'linear-gradient(135deg, #132054 0%, #1F3482 55%, #0D163D 100%)',
             display: 'flex',
             flexDirection: 'column',
             justifyContent: 'flex-end',
-            padding: 18,
           }}
         >
-          {store.highlights.teamOfTheWeekPhotoUrl && (
+          {store.highlights.teamOfTheWeekPhotoUrl ? (
             <img
               src={store.highlights.teamOfTheWeekPhotoUrl}
               alt="Time da Semana"
@@ -201,13 +350,25 @@ export const HomeScreen: React.FC<{ store: SabadouStore }> = ({ store }) => {
                 objectFit: 'cover',
               }}
             />
+          ) : (
+            <div
+              style={{
+                position: 'absolute',
+                inset: 0,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                opacity: 0.16,
+              }}
+            >
+              <Trophy size={110} color="#FFFFFF" />
+            </div>
           )}
           <div
             style={{
               position: 'absolute',
               inset: 0,
-              background:
-                'linear-gradient(180deg, rgba(11,19,51,0.28) 0%, rgba(11,19,51,0.88) 100%)',
+              background: 'linear-gradient(to top, rgba(11,19,51,0.95) 0%, rgba(11,19,51,0.35) 55%, rgba(11,19,51,0.2) 100%)',
             }}
           />
 
@@ -215,22 +376,21 @@ export const HomeScreen: React.FC<{ store: SabadouStore }> = ({ store }) => {
             style={{
               position: 'relative',
               zIndex: 2,
+              padding: 18,
               display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'flex-start',
-              marginBottom: 'auto',
+              flexDirection: 'column',
+              gap: 10,
             }}
           >
-            <span className="badge" style={{ background: '#E11D2E', color: '#FFFFFF' }}>
-              <Trophy size={12} /> TIME DA SEMANA
-            </span>
-            <div style={{ display: 'flex', gap: 6 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+              <span className="badge badge-red">
+                <Trophy size={12} /> TIME DA SEMANA
+              </span>
               <button
-                className="icon-btn"
-                style={{ background: 'rgba(11,19,51,0.65)', color: '#FFFFFF' }}
-                aria-label="Compartilhar Time da Semana"
+                className="btn btn-secondary btn-sm"
+                style={{ background: 'rgba(19,32,84,0.85)', color: '#FFFFFF', borderColor: 'rgba(255,255,255,0.2)' }}
                 onClick={() =>
-                  setSharePayload(
+                  onShare(
                     ShareContentFactory.teamOfTheWeek(
                       store.highlights,
                       store.matchSummary,
@@ -240,678 +400,461 @@ export const HomeScreen: React.FC<{ store: SabadouStore }> = ({ store }) => {
                   )
                 }
               >
-                <Share2 size={17} />
+                <Share2 size={14} /> Compartilhar
               </button>
-              {isDirector && (
-                <button
-                  className="icon-btn"
-                  style={{ background: 'rgba(11,19,51,0.65)', color: '#FFFFFF' }}
-                  aria-label="Editar Destaques"
-                  onClick={() => setShowEditModal(true)}
-                >
-                  <Edit3 size={17} />
-                </button>
-              )}
             </div>
-          </div>
 
-          <div style={{ position: 'relative', zIndex: 2, marginTop: 28 }}>
-            <div style={{ fontSize: 12.5, fontWeight: 600, color: '#94A7CE' }}>
-              {store.highlights.roundLabel}
-            </div>
-            <h2
-              className="font-display"
-              style={{ margin: '2px 0 6px', fontSize: 34, color: '#FFFFFF', lineHeight: 1 }}
-            >
-              {winningTeam ? winningTeam.name.toUpperCase() : 'ELENCO CAMPEÃO DA RODADA'}
-            </h2>
-            {winningTeam ? (
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
-                <span className="badge badge-green">{winningTeam.wins}V</span>
-                <span className="badge badge-amber">{winningTeam.draws}E</span>
-                <span className="badge badge-red">{winningTeam.losses}D</span>
-                <span className="badge badge-gold">
-                  {TeamDrawEngine.teamAproveitamentoPercent(winningTeam)}% aproveitamento
+            <div>
+              <h3 className="font-display" style={{ margin: 0, fontSize: 32, color: '#FFFFFF', lineHeight: 1.05 }}>
+                {winnerTeam ? winnerTeam.name.toUpperCase() : store.highlights.roundLabel.toUpperCase()}
+              </h3>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 6 }}>
+                <span style={{ fontSize: 13, color: '#CBD5EE', display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                  <Calendar size={14} /> {store.highlights.roundLabel}
                 </span>
+                {winnerTeam && (
+                  <span className="badge badge-green">
+                    {winnerTeam.wins}V • {winnerTeam.draws}E • {winnerTeam.losses}D (
+                    {TeamDrawEngine.teamAproveitamentoPercent(winnerTeam)}%)
+                  </span>
+                )}
               </div>
-            ) : (
-              <div style={{ fontSize: 12.5, color: '#D9E2F5' }}>
-                {isDirector
-                  ? 'Publique a súmula ou toque em editar para adicionar a foto do time campeão.'
-                  : 'Aguardando publicação dos resultados da rodada.'}
-              </div>
-            )}
+            </div>
           </div>
         </div>
       </div>
 
-      {/* 2. DESTAQUES DA SEMANA (EXCLUSIVO DA RODADA) */}
+      {/* Individual Highlights (Weekly Round Stats Only!) */}
       <SectionHeader
-        title="Destaques da Rodada"
+        title="DESTAQUES DA RODADA"
         subtitle="Números exclusivos desta semana"
-        trailing={
-          <div style={{ display: 'flex', gap: 6 }}>
-            <button
-              className="btn btn-secondary btn-sm"
-              onClick={() =>
-                setSharePayload(
-                  ShareContentFactory.weeklyHighlightsOverview(
-                    store.highlights,
-                    store.matchSummary,
-                    store.clubConfig,
-                    store.players
-                  )
-                )
-              }
-            >
-              <Share2 size={14} /> Resumo
-            </button>
-            {isDirector && (
-              <button className="btn btn-primary btn-sm" onClick={() => setShowEditModal(true)}>
-                <Edit3 size={14} /> Editar
-              </button>
-            )}
-          </div>
-        }
       />
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <HighlightRowCard
-          badge="ARTILHEIRO DA SEMANA"
-          icon={<Trophy size={16} color="var(--star-gold)" />}
-          subject={topScorerSubject}
+        <HighlightCard
+          badge="ARTILHEIRO DO DIA"
+          icon={<Target size={16} color="var(--accent-red)" />}
+          subject={topScorer}
           customPhotoUrl={store.highlights.topScorerPhotoUrl}
-          statText={
-            topScorerSubject
-              ? `${topScorerSubject.weeklyGoals} ${topScorerSubject.weeklyGoals === 1 ? 'gol' : 'gols'} na rodada`
+          statPill={
+            topScorer
+              ? `${topScorer.weeklyGoals} ${topScorer.weeklyGoals === 1 ? 'gol na rodada' : 'gols na rodada'}`
               : 'A definir'
           }
           onShare={() =>
-            setSharePayload(
+            onShare(
               ShareContentFactory.playerHighlight({
                 category: 'TOP_SCORER',
-                badge: 'ARTILHEIRO DA SEMANA',
-                player: topScorerPlayer,
+                badge: 'ARTILHEIRO DO DIA',
+                player: store.highlights.topScorerOfDayId
+                  ? playersById.get(store.highlights.topScorerOfDayId) ?? null
+                  : null,
+                guestHighlight: store.matchSummary.topScorerGuest,
                 customHighlightPhotoUrl: store.highlights.topScorerPhotoUrl,
                 highlights: store.highlights,
                 matchSummary: store.matchSummary,
                 clubConfig: store.clubConfig,
-                guestHighlight: store.matchSummary.topScorerGuest,
               })
             )
           }
         />
 
-        <HighlightRowCard
-          badge="LÍDER DE ASSISTÊNCIAS"
-          icon={<Handshake size={16} color="var(--positive-green)" />}
-          subject={topAssistSubject}
+        <HighlightCard
+          badge="ASSISTÊNCIAS DO DIA"
+          icon={<Sparkles size={16} color="var(--positive-green)" />}
+          subject={topAssist}
           customPhotoUrl={store.highlights.topAssistPhotoUrl}
-          statText={
-            topAssistSubject
-              ? `${topAssistSubject.weeklyAssists} ${topAssistSubject.weeklyAssists === 1 ? 'assistência' : 'assistências'} na rodada`
+          statPill={
+            topAssist
+              ? `${topAssist.weeklyAssists} ${topAssist.weeklyAssists === 1 ? 'assist. na rodada' : 'assist. na rodada'}`
               : 'A definir'
           }
           onShare={() =>
-            setSharePayload(
+            onShare(
               ShareContentFactory.playerHighlight({
                 category: 'TOP_ASSIST',
-                badge: 'LÍDER DE ASSISTÊNCIAS',
-                player: topAssistPlayer,
+                badge: 'ASSISTÊNCIAS DO DIA',
+                player: store.highlights.topAssistOfDayId
+                  ? playersById.get(store.highlights.topAssistOfDayId) ?? null
+                  : null,
+                guestHighlight: store.matchSummary.topAssistGuest,
                 customHighlightPhotoUrl: store.highlights.topAssistPhotoUrl,
                 highlights: store.highlights,
                 matchSummary: store.matchSummary,
                 clubConfig: store.clubConfig,
-                guestHighlight: store.matchSummary.topAssistGuest,
               })
             )
           }
         />
 
-        <HighlightRowCard
-          badge="CRAQUE DA SEMANA"
-          icon={<Sparkles size={16} color="var(--accent-red)" />}
-          subject={mvpSubject}
+        <HighlightCard
+          badge="CRAQUE DO DIA (MVP)"
+          icon={<Award size={16} color="var(--star-gold)" />}
+          subject={mvp}
           customPhotoUrl={store.highlights.mvpPhotoUrl}
-          statText={
-            mvpSubject
-              ? mvpSubject.weeklyGoals > 0 || mvpSubject.weeklyAssists > 0
-                ? `${mvpSubject.weeklyGoals}G • ${mvpSubject.weeklyAssists}A na rodada`
-                : 'Eleito Craque do Dia'
+          statPill={
+            mvp
+              ? mvp.weeklyGoals > 0 || mvp.weeklyAssists > 0
+                ? `${mvp.weeklyGoals}G • ${mvp.weeklyAssists}A na rodada`
+                : 'Eleito o Craque da Semana'
               : 'A definir'
           }
           onShare={() =>
-            setSharePayload(
+            onShare(
               ShareContentFactory.playerHighlight({
                 category: 'MVP',
-                badge: 'CRAQUE DA SEMANA',
-                player: mvpPlayer,
+                badge: 'CRAQUE DO DIA',
+                player: store.highlights.mvpOfDayId
+                  ? playersById.get(store.highlights.mvpOfDayId) ?? null
+                  : null,
+                guestHighlight: store.matchSummary.mvpGuest,
                 customHighlightPhotoUrl: store.highlights.mvpPhotoUrl,
                 highlights: store.highlights,
                 matchSummary: store.matchSummary,
                 clubConfig: store.clubConfig,
-                guestHighlight: store.matchSummary.mvpGuest,
               })
             )
           }
         />
       </div>
 
-      {/* 3. ACESSO RÁPIDO */}
-      <SectionHeader title="Acesso Rápido" subtitle="Pelada da semana & gestão" />
+      {/* Quick Action Shortcuts */}
       <div className="grid-2">
         <button
           className="sport-card"
-          style={{ padding: 14, textAlign: 'left', display: 'flex', alignItems: 'center', gap: 12 }}
+          style={{ padding: 14, textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 4 }}
           onClick={() => store.setCurrentDestination('DRAW_MATCH')}
         >
-          <Shuffle size={22} color="var(--accent-red)" />
-          <div>
-            <div style={{ fontWeight: 700, fontSize: 14 }}>Sorteio & Enquete</div>
-            <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-              {store.drawState.stage === 'POLL_OPEN'
-                ? 'Enquete aberta!'
-                : store.drawState.stage === 'MATCH_DAY_PUBLISHED'
-                  ? 'Times publicados'
-                  : 'Ver rodada'}
-            </div>
-          </div>
+          <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--accent-red)', textTransform: 'uppercase' }}>
+            Pelada da Semana
+          </span>
+          <span className="font-display" style={{ fontSize: 22 }}>
+            SORTEIO & ENQUETE
+          </span>
+          <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+            {store.drawState.stage === 'POLL_OPEN'
+              ? 'Enquete aberta para votação'
+              : store.drawState.stage === 'MATCH_DAY_PUBLISHED'
+                ? `${store.teams.length} times publicados`
+                : 'Acompanhe os times da rodada'}
+          </span>
         </button>
 
         <button
           className="sport-card"
-          style={{ padding: 14, textAlign: 'left', display: 'flex', alignItems: 'center', gap: 12 }}
+          style={{ padding: 14, textAlign: 'left', display: 'flex', flexDirection: 'column', gap: 4 }}
           onClick={() => store.setCurrentDestination('MATCH_SUMMARY')}
         >
-          <FileText size={22} color="var(--positive-green)" />
-          <div>
-            <div style={{ fontWeight: 700, fontSize: 14 }}>Súmula Oficial</div>
-            <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-              {store.matchSummary.finalized ? 'Rodada publicada' : 'Aguardando súmula'}
-            </div>
-          </div>
-        </button>
-
-        <button
-          className="sport-card"
-          style={{ padding: 14, textAlign: 'left', display: 'flex', alignItems: 'center', gap: 12 }}
-          onClick={() => store.setCurrentDestination('GOALS')}
-        >
-          <Award size={22} color="var(--star-gold)" />
-          <div>
-            <div style={{ fontWeight: 700, fontSize: 14 }}>Rankings Gerais</div>
-            <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-              Gols, assistências e vitórias
-            </div>
-          </div>
-        </button>
-
-        <button
-          className="sport-card"
-          style={{ padding: 14, textAlign: 'left', display: 'flex', alignItems: 'center', gap: 12 }}
-          onClick={() => store.setCurrentDestination('DUES')}
-        >
-          <Wallet size={22} color="var(--draw-amber)" />
-          <div>
-            <div style={{ fontWeight: 700, fontSize: 14 }}>Mensalidades</div>
-            <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-              Pix e controle mensal
-            </div>
-          </div>
+          <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--positive-green)', textTransform: 'uppercase' }}>
+            Rodada Oficial
+          </span>
+          <span className="font-display" style={{ fontSize: 22 }}>
+            SÚMULA DA RODADA
+          </span>
+          <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+            {store.matchSummary.finalized
+              ? 'Placar e gols já publicados'
+              : 'Aguardando publicação oficial'}
+          </span>
         </button>
       </div>
 
-      {/* SMART HOME POP-UP (Unvoted Poll / Teams Drawn Unseen / Dues Pending) */}
-      {popup.type !== 'NONE' && (
-        <div className="overlay">
-          <div className="modal-card" style={{ maxWidth: 420 }}>
-            {popup.type === 'UNVOTED_POLL' && (
-              <>
-                <span className="badge badge-red">
-                  <Vote size={12} /> ENQUETE ABERTA
-                </span>
-                <h3 className="font-display" style={{ margin: '10px 0 6px', fontSize: 28 }}>
-                  CONFIRME SUA PRESENÇA!
-                </h3>
-                <p style={{ margin: '0 0 8px', fontSize: 14, color: 'var(--text-primary)' }}>
-                  Enquete da semana aberta! Confirme sua presença: <strong>{popup.question}</strong>
-                </p>
-                <p style={{ margin: '0 0 18px', fontSize: 12.5, color: 'var(--text-secondary)' }}>
-                  {popup.confirmedCount} atleta(s) já confirmaram presença.
-                </p>
-                <div className="grid-2">
-                  <button
-                    className="btn btn-outline"
-                    onClick={() => store.dismissPollPopup(popup.signature)}
-                  >
-                    Depois
-                  </button>
-                  <button className="btn btn-primary" onClick={store.openPollFromPopup}>
-                    Votar agora
-                  </button>
-                </div>
-              </>
-            )}
-
-            {popup.type === 'TEAMS_DRAWN_UNSEEN' && (
-              <>
-                <span className="badge badge-green">
-                  <Shuffle size={12} /> TIMES SORTEADOS
-                </span>
-                <h3 className="font-display" style={{ margin: '10px 0 6px', fontSize: 28 }}>
-                  OS TIMES JÁ SAÍRAM!
-                </h3>
-                <p style={{ margin: '0 0 8px', fontSize: 14 }}>
-                  Os times da pelada já foram sorteados! Confira sua equipe ({popup.teamsCount}{' '}
-                  equipes).
-                </p>
-                {popup.playerTeamName && (
-                  <div className="badge badge-gold" style={{ marginBottom: 16 }}>
-                    Você está escalado no {popup.playerTeamName}
-                  </div>
-                )}
-                <div className="grid-2">
-                  <button
-                    className="btn btn-outline"
-                    onClick={() => store.dismissTeamsPopup(popup.signature)}
-                  >
-                    Fechar
-                  </button>
-                  <button
-                    className="btn btn-primary"
-                    onClick={() => store.openTeamsFromPopup(popup.signature)}
-                  >
-                    Ver Times
-                  </button>
-                </div>
-              </>
-            )}
-
-            {popup.type === 'PLAYER_DUES_PENDING' && (
-              <>
-                <span className="badge badge-red">
-                  <Wallet size={12} /> MENSALIDADE EM ABERTO
-                </span>
-                <h3 className="font-display" style={{ margin: '10px 0 6px', fontSize: 28 }}>
-                  {popup.monthLabel.toUpperCase()}
-                </h3>
-                <p style={{ margin: '0 0 10px', fontSize: 14 }}>
-                  Sua mensalidade de <strong>{popup.monthLabel}</strong> ainda consta como pendente.
-                </p>
-                {popup.debtorBadge && (
-                  <div className="badge badge-red" style={{ marginBottom: 12 }}>
-                    {popup.debtorBadge}
-                  </div>
-                )}
-                <div className="grid-2">
-                  <button
-                    className="btn btn-outline"
-                    onClick={() => store.dismissDuesPopup(popup.signature)}
-                  >
-                    Depois
-                  </button>
-                  <button
-                    className="btn btn-primary"
-                    onClick={() => store.openDuesFromPopup(popup.signature)}
-                  >
-                    Ver Chave Pix
-                  </button>
-                </div>
-              </>
-            )}
-
-            {popup.type === 'DIRECTOR_DUES_PENDING' && (
-              <>
-                <span className="badge badge-amber">
-                  <Wallet size={12} /> GESTÃO DE MENSALIDADES
-                </span>
-                <h3 className="font-display" style={{ margin: '10px 0 6px', fontSize: 28 }}>
-                  {popup.pendingCount} PENDENTE(S) EM {popup.monthLabel.toUpperCase()}
-                </h3>
-                <p style={{ margin: '0 0 18px', fontSize: 14, color: 'var(--text-secondary)' }}>
-                  {popup.pendingCount} de {popup.totalCount} mensalistas ainda não quitaram o mês
-                  atual.
-                </p>
-                <div className="grid-2">
-                  <button
-                    className="btn btn-outline"
-                    onClick={() => store.dismissDuesPopup(popup.signature)}
-                  >
-                    Depois
-                  </button>
-                  <button
-                    className="btn btn-primary"
-                    onClick={() => store.openDuesFromPopup(popup.signature)}
-                  >
-                    Abrir Mensalidades
-                  </button>
-                </div>
-              </>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* DIRECTOR EDIT HIGHLIGHTS MODAL */}
       {showEditModal && (
         <EditHighlightsModal store={store} onClose={() => setShowEditModal(false)} />
       )}
-
-      {/* SHARE PREVIEW MODAL */}
-      <SharePreviewModal
-        payload={sharePayload}
-        onClose={() => setSharePayload(null)}
-        onNotify={store.showToast}
-      />
     </div>
   );
 };
 
-const HighlightRowCard: React.FC<{
+const HighlightCard: React.FC<{
   badge: string;
   icon: React.ReactNode;
   subject: HighlightDisplaySubject | null;
   customPhotoUrl: string | null;
-  statText: string;
+  statPill: string;
   onShare: () => void;
-}> = ({ badge, icon, subject, customPhotoUrl, statText, onShare }) => {
-  const displayPhoto = customPhotoUrl || subject?.photoUrl || null;
-
-  return (
-    <div
-      className="sport-card"
-      style={{ padding: 14, display: 'flex', alignItems: 'center', gap: 14 }}
-    >
-      <PlayerAvatar name={subject?.name ?? '?'} photoUrl={displayPhoto} size={58} />
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 3 }}>
+}> = ({ badge, icon, subject, customPhotoUrl, statPill, onShare }) => (
+  <div
+    className="sport-card"
+    style={{
+      padding: 14,
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 12,
+    }}
+  >
+    <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+      <PlayerAvatar
+        name={subject?.name ?? '?'}
+        photoUrl={customPhotoUrl ?? subject?.photoUrl}
+        size={56}
+      />
+      <div style={{ minWidth: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
           {icon}
-          <span
-            style={{
-              fontSize: 11,
-              fontWeight: 800,
-              letterSpacing: '0.05em',
-              color: 'var(--text-secondary)',
-            }}
-          >
+          <span style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--text-secondary)', letterSpacing: '0.04em' }}>
             {badge}
           </span>
         </div>
-        <div
-          style={{
-            fontWeight: 800,
-            fontSize: 16.5,
-            display: 'flex',
-            alignItems: 'center',
-            gap: 6,
-            flexWrap: 'wrap',
-          }}
-        >
-          <span>{subject?.name ?? 'A definir'}</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+          <strong style={{ fontSize: 16.5, color: 'var(--text-primary)' }}>
+            {subject?.name ?? 'A definir pela Diretoria'}
+          </strong>
           {subject?.isGuest && <span className="badge badge-amber">Convidado</span>}
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 4 }}>
-          <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--star-gold)' }}>
-            {statText}
-          </span>
           {subject && <StarRatingBadge stars={subject.stars} />}
         </div>
+        <div style={{ marginTop: 4, fontSize: 12.5, color: 'var(--positive-green)', fontWeight: 700 }}>
+          {statPill}
+        </div>
       </div>
-      <button
-        className="icon-btn"
-        style={{
-          background: 'var(--card-elevated)',
-          border: '1px solid var(--border-subtle)',
-        }}
-        onClick={onShare}
-        aria-label={`Compartilhar ${badge}`}
-      >
-        <Share2 size={17} />
-      </button>
     </div>
-  );
-};
+
+    <button
+      className="icon-btn"
+      onClick={onShare}
+      aria-label={`Compartilhar ${badge}`}
+      style={{
+        background: 'var(--card-elevated)',
+        border: '1px solid var(--border-subtle)',
+        flexShrink: 0,
+      }}
+    >
+      <Share2 size={17} />
+    </button>
+  </div>
+);
 
 const EditHighlightsModal: React.FC<{ store: SabadouStore; onClose: () => void }> = ({
   store,
   onClose,
 }) => {
-  const candidates = useMemo<CandidateOption[]>(() => {
-    const opts: CandidateOption[] = [
-      { value: '', label: 'Nenhum / A definir', isGuest: false, playerId: null, guest: null },
-      ...store.players.map((p) => ({
-        value: `P:${p.id}`,
-        label: p.name,
-        isGuest: false,
-        playerId: p.id,
-        guest: null,
-      })),
-    ];
-    for (const g of store.allKnownGuests) {
-      opts.push({
-        value: `G:${g.id}`,
-        label: `${g.name} (Convidado)`,
-        isGuest: true,
-        playerId: null,
-        guest: {
-          guestId: g.id,
-          name: g.name,
-          stars: g.stars,
-          goalsInRound: store.matchSummary.guestGoals[g.id] ?? 0,
-          assistsInRound: store.matchSummary.guestAssists[g.id] ?? 0,
-        },
-      });
-    }
-    return opts;
-  }, [store.players, store.allKnownGuests, store.matchSummary]);
-
   const [roundLabel, setRoundLabel] = useState(store.highlights.roundLabel);
-  const [scorerVal, setScorerVal] = useState(
-    store.matchSummary.topScorerGuest
-      ? `G:${store.matchSummary.topScorerGuest.guestId}`
-      : store.highlights.topScorerOfDayId
-        ? `P:${store.highlights.topScorerOfDayId}`
-        : ''
-  );
-  const [assistVal, setAssistVal] = useState(
-    store.matchSummary.topAssistGuest
-      ? `G:${store.matchSummary.topAssistGuest.guestId}`
-      : store.highlights.topAssistOfDayId
-        ? `P:${store.highlights.topAssistOfDayId}`
-        : ''
-  );
-  const [mvpVal, setMvpVal] = useState(
-    store.matchSummary.mvpGuest
-      ? `G:${store.matchSummary.mvpGuest.guestId}`
-      : store.highlights.mvpOfDayId
-        ? `P:${store.highlights.mvpOfDayId}`
-        : ''
-  );
-
-  const [teamPhoto, setTeamPhoto] = useState<File | null>(null);
+  const [teamPhotoFile, setTeamPhotoFile] = useState<File | null>(null);
   const [clearTeamPhoto, setClearTeamPhoto] = useState(false);
-  const [scorerPhoto, setScorerPhoto] = useState<File | null>(null);
+
+  const initialKey = (playerId: number | null, guest: WeeklyGuestHighlight | null): string => {
+    if (guest) return `G:${guest.guestId}`;
+    if (playerId !== null) return `P:${playerId}`;
+    return '';
+  };
+
+  const [scorerKey, setScorerKey] = useState(() =>
+    initialKey(store.highlights.topScorerOfDayId, store.matchSummary.topScorerGuest)
+  );
+  const [scorerPhotoFile, setScorerPhotoFile] = useState<File | null>(null);
   const [clearScorerPhoto, setClearScorerPhoto] = useState(false);
-  const [assistPhoto, setAssistPhoto] = useState<File | null>(null);
+
+  const [assistKey, setAssistKey] = useState(() =>
+    initialKey(store.highlights.topAssistOfDayId, store.matchSummary.topAssistGuest)
+  );
+  const [assistPhotoFile, setAssistPhotoFile] = useState<File | null>(null);
   const [clearAssistPhoto, setClearAssistPhoto] = useState(false);
-  const [mvpPhoto, setMvpPhoto] = useState<File | null>(null);
+
+  const [mvpKey, setMvpKey] = useState(() =>
+    initialKey(store.highlights.mvpOfDayId, store.matchSummary.mvpGuest)
+  );
+  const [mvpPhotoFile, setMvpPhotoFile] = useState<File | null>(null);
   const [clearMvpPhoto, setClearMvpPhoto] = useState(false);
 
-  const resolveOption = (val: string) => candidates.find((c) => c.value === val);
+  const resolveSelection = (
+    key: string
+  ): { playerId: number | null; guest: WeeklyGuestHighlight | null } => {
+    if (key.startsWith('P:')) return { playerId: Number(key.slice(2)), guest: null };
+    if (key.startsWith('G:')) {
+      const gId = key.slice(2);
+      const found = store.allKnownGuests.find((g) => g.id === gId);
+      const fallback =
+        [store.matchSummary.topScorerGuest, store.matchSummary.topAssistGuest, store.matchSummary.mvpGuest].find(
+          (g) => g?.guestId === gId
+        ) ?? null;
+      return {
+        playerId: null,
+        guest: {
+          guestId: gId,
+          name: found?.name ?? fallback?.name ?? 'Convidado',
+          stars: found?.stars ?? fallback?.stars ?? 3.0,
+          goalsInRound: store.matchSummary.guestGoals[gId] ?? fallback?.goalsInRound ?? 0,
+          assistsInRound: store.matchSummary.guestAssists[gId] ?? fallback?.assistsInRound ?? 0,
+        },
+      };
+    }
+    return { playerId: null, guest: null };
+  };
 
-  const handleSave = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const sc = resolveOption(scorerVal);
-    const as = resolveOption(assistVal);
-    const mv = resolveOption(mvpVal);
-    await store.saveHighlights({
+    const s = resolveSelection(scorerKey);
+    const a = resolveSelection(assistKey);
+    const m = resolveSelection(mvpKey);
+
+    const input: SaveHighlightsInput = {
       roundLabel,
-      teamPhotoFile: teamPhoto,
+      teamPhotoFile,
       clearTeamPhoto,
-      topScorerId: sc?.playerId ?? null,
-      topScorerGuest: sc?.guest ?? null,
-      topScorerPhotoFile: scorerPhoto,
+      topScorerId: s.playerId,
+      topScorerGuest: s.guest,
+      topScorerPhotoFile: scorerPhotoFile,
       clearTopScorerPhoto: clearScorerPhoto,
-      topAssistId: as?.playerId ?? null,
-      topAssistGuest: as?.guest ?? null,
-      topAssistPhotoFile: assistPhoto,
+      topAssistId: a.playerId,
+      topAssistGuest: a.guest,
+      topAssistPhotoFile: assistPhotoFile,
       clearTopAssistPhoto: clearAssistPhoto,
-      mvpId: mv?.playerId ?? null,
-      mvpGuest: mv?.guest ?? null,
-      mvpPhotoFile: mvpPhoto,
-      clearMvpPhoto: clearMvpPhoto,
-    });
+      mvpId: m.playerId,
+      mvpGuest: m.guest,
+      mvpPhotoFile,
+      clearMvpPhoto,
+    };
+    await store.saveHighlights(input);
     onClose();
   };
 
+  const renderSelectOptions = () => (
+    <>
+      <option value="">Nenhum / A definir</option>
+      <optgroup label="Mensalistas Oficiais">
+        {store.players.map((p) => (
+          <option key={p.id} value={`P:${p.id}`}>
+            {p.name}
+          </option>
+        ))}
+      </optgroup>
+      {store.allKnownGuests.length > 0 && (
+        <optgroup label="Convidados da Rodada (não entram no geral)">
+          {store.allKnownGuests.map((g) => (
+            <option key={g.id} value={`G:${g.id}`}>
+              {g.name} (Convidado)
+            </option>
+          ))}
+        </optgroup>
+      )}
+    </>
+  );
+
   return (
     <div className="overlay" onClick={onClose}>
-      <div className="modal-card" onClick={(e) => e.stopPropagation()}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+      <form className="modal-card" onClick={(e) => e.stopPropagation()} onSubmit={handleSubmit}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
           <h3 className="font-display" style={{ margin: 0, fontSize: 26 }}>
             EDITAR DESTAQUES DA SEMANA
           </h3>
-          <button className="icon-btn" onClick={onClose}>
+          <button type="button" className="icon-btn" onClick={onClose}>
             <X size={20} />
           </button>
         </div>
 
-        <form onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div>
             <label className="field-label">Título da Rodada</label>
-            <input
-              className="input"
-              value={roundLabel}
-              onChange={(e) => setRoundLabel(e.target.value)}
-            />
+            <input className="input" value={roundLabel} onChange={(e) => setRoundLabel(e.target.value)} />
           </div>
 
-          <PhotoPickerRow
+          <PhotoPickerField
             label="Foto do Time da Semana"
-            file={teamPhoto}
-            hasExisting={Boolean(store.highlights.teamOfTheWeekPhotoUrl) && !clearTeamPhoto}
+            currentUrl={clearTeamPhoto ? null : store.highlights.teamOfTheWeekPhotoUrl}
+            file={teamPhotoFile}
             onPick={(f) => {
-              setTeamPhoto(f);
+              setTeamPhotoFile(f);
               setClearTeamPhoto(false);
             }}
             onClear={() => {
-              setTeamPhoto(null);
+              setTeamPhotoFile(null);
               setClearTeamPhoto(true);
             }}
           />
 
-          <div>
-            <label className="field-label">Artilheiro da Semana</label>
-            <select className="select" value={scorerVal} onChange={(e) => setScorerVal(e.target.value)}>
-              {candidates.map((c) => (
-                <option key={c.value || 'none'} value={c.value}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
-            <div style={{ marginTop: 8 }}>
-              <PhotoPickerRow
-                label="Foto Artilheiro (opcional)"
-                file={scorerPhoto}
-                hasExisting={Boolean(store.highlights.topScorerPhotoUrl) && !clearScorerPhoto}
-                onPick={(f) => {
-                  setScorerPhoto(f);
-                  setClearScorerPhoto(false);
-                }}
-                onClear={() => {
-                  setScorerPhoto(null);
-                  setClearScorerPhoto(true);
-                }}
-              />
+          <div className="sport-card-elevated" style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div>
+              <label className="field-label">Artilheiro do Dia</label>
+              <select className="select" value={scorerKey} onChange={(e) => setScorerKey(e.target.value)}>
+                {renderSelectOptions()}
+              </select>
             </div>
+            <PhotoPickerField
+              label="Foto destaque Artilheiro (opcional)"
+              currentUrl={clearScorerPhoto ? null : store.highlights.topScorerPhotoUrl}
+              file={scorerPhotoFile}
+              onPick={(f) => {
+                setScorerPhotoFile(f);
+                setClearScorerPhoto(false);
+              }}
+              onClear={() => {
+                setScorerPhotoFile(null);
+                setClearScorerPhoto(true);
+              }}
+            />
           </div>
 
-          <div>
-            <label className="field-label">Líder de Assistências</label>
-            <select className="select" value={assistVal} onChange={(e) => setAssistVal(e.target.value)}>
-              {candidates.map((c) => (
-                <option key={c.value || 'none'} value={c.value}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
-            <div style={{ marginTop: 8 }}>
-              <PhotoPickerRow
-                label="Foto Assistências (opcional)"
-                file={assistPhoto}
-                hasExisting={Boolean(store.highlights.topAssistPhotoUrl) && !clearAssistPhoto}
-                onPick={(f) => {
-                  setAssistPhoto(f);
-                  setClearAssistPhoto(false);
-                }}
-                onClear={() => {
-                  setAssistPhoto(null);
-                  setClearAssistPhoto(true);
-                }}
-              />
+          <div className="sport-card-elevated" style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div>
+              <label className="field-label">Assistências do Dia</label>
+              <select className="select" value={assistKey} onChange={(e) => setAssistKey(e.target.value)}>
+                {renderSelectOptions()}
+              </select>
             </div>
+            <PhotoPickerField
+              label="Foto destaque Assistências (opcional)"
+              currentUrl={clearAssistPhoto ? null : store.highlights.topAssistPhotoUrl}
+              file={assistPhotoFile}
+              onPick={(f) => {
+                setAssistPhotoFile(f);
+                setClearAssistPhoto(false);
+              }}
+              onClear={() => {
+                setAssistPhotoFile(null);
+                setClearAssistPhoto(true);
+              }}
+            />
           </div>
 
-          <div>
-            <label className="field-label">Craque da Semana (MVP)</label>
-            <select className="select" value={mvpVal} onChange={(e) => setMvpVal(e.target.value)}>
-              {candidates.map((c) => (
-                <option key={c.value || 'none'} value={c.value}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
-            <div style={{ marginTop: 8 }}>
-              <PhotoPickerRow
-                label="Foto Craque (opcional)"
-                file={mvpPhoto}
-                hasExisting={Boolean(store.highlights.mvpPhotoUrl) && !clearMvpPhoto}
-                onPick={(f) => {
-                  setMvpPhoto(f);
-                  setClearMvpPhoto(false);
-                }}
-                onClear={() => {
-                  setMvpPhoto(null);
-                  setClearMvpPhoto(true);
-                }}
-              />
+          <div className="sport-card-elevated" style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div>
+              <label className="field-label">Craque do Dia (MVP)</label>
+              <select className="select" value={mvpKey} onChange={(e) => setMvpKey(e.target.value)}>
+                {renderSelectOptions()}
+              </select>
             </div>
+            <PhotoPickerField
+              label="Foto destaque Craque (opcional)"
+              currentUrl={clearMvpPhoto ? null : store.highlights.mvpPhotoUrl}
+              file={mvpPhotoFile}
+              onPick={(f) => {
+                setMvpPhotoFile(f);
+                setClearMvpPhoto(false);
+              }}
+              onClear={() => {
+                setMvpPhotoFile(null);
+                setClearMvpPhoto(true);
+              }}
+            />
           </div>
 
-          <button type="submit" className="btn btn-primary" disabled={store.isSyncing}>
-            {store.isSyncing ? 'Salvando no Supabase...' : 'Salvar Destaques'}
-          </button>
-        </form>
-      </div>
+          <div style={{ display: 'flex', gap: 10, marginTop: 4 }}>
+            <button type="button" className="btn btn-secondary" style={{ flex: 1 }} onClick={onClose}>
+              Cancelar
+            </button>
+            <button type="submit" className="btn btn-primary" style={{ flex: 1 }} disabled={store.isSyncing}>
+              <Upload size={16} /> {store.isSyncing ? 'Salvando...' : 'Salvar Destaques'}
+            </button>
+          </div>
+        </div>
+      </form>
     </div>
   );
 };
 
-const PhotoPickerRow: React.FC<{
+const PhotoPickerField: React.FC<{
   label: string;
+  currentUrl: string | null;
   file: File | null;
-  hasExisting: boolean;
-  onPick: (f: File) => void;
+  onPick: (file: File) => void;
   onClear: () => void;
-}> = ({ label, file, hasExisting, onPick, onClear }) => (
-  <div
-    style={{
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: 8,
-      padding: '8px 12px',
-      borderRadius: 12,
-      background: 'var(--input-bg)',
-      border: '1px solid var(--border-subtle)',
-    }}
-  >
-    <span style={{ fontSize: 12.5, color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-      {file ? `📷 ${file.name}` : hasExisting ? `${label} (salva)` : label}
-    </span>
-    <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+}> = ({ label, currentUrl, file, onPick, onClear }) => (
+  <div>
+    <label className="field-label">{label}</label>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
       <label className="btn btn-secondary btn-sm" style={{ cursor: 'pointer' }}>
-        <Camera size={14} /> Foto
+        <Camera size={15} /> {file ? file.name.slice(0, 18) : 'Escolher Foto'}
         <input
           type="file"
           accept="image/*"
@@ -922,9 +865,9 @@ const PhotoPickerRow: React.FC<{
           }}
         />
       </label>
-      {(file || hasExisting) && (
-        <button type="button" className="btn btn-outline btn-sm" onClick={onClear} aria-label="Remover foto">
-          <Trash2 size={14} />
+      {(currentUrl || file) && (
+        <button type="button" className="btn btn-ghost btn-sm" onClick={onClear}>
+          Remover Foto
         </button>
       )}
     </div>

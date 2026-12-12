@@ -10,18 +10,14 @@ export function decodeBoolMap(obj: Record<string, unknown> | null | undefined): 
   if (!obj || typeof obj !== 'object') return result;
   for (const [k, v] of Object.entries(obj)) {
     const id = Number(k);
-    if (Number.isInteger(id) && id > 0) {
-      result[id] = Boolean(v);
-    }
+    if (Number.isInteger(id) && id > 0) result[id] = Boolean(v);
   }
   return result;
 }
 
 export function encodeBoolMap(map: Record<number, boolean>): Record<string, boolean> {
   const out: Record<string, boolean> = {};
-  for (const [k, v] of Object.entries(map)) {
-    out[String(k)] = Boolean(v);
-  }
+  for (const [k, v] of Object.entries(map)) out[String(k)] = Boolean(v);
   return out;
 }
 
@@ -45,9 +41,7 @@ export function decodeGuestIntMap(obj: Record<string, unknown> | null | undefine
     if (k.startsWith('G:')) {
       const guestId = k.slice(2);
       const val = Number(v);
-      if (guestId && Number.isFinite(val)) {
-        result[guestId] = Math.max(0, Math.trunc(val));
-      }
+      if (guestId && Number.isFinite(val)) result[guestId] = Math.max(0, Math.trunc(val));
     }
   }
   return result;
@@ -66,9 +60,7 @@ export function encodeRoundStats(params: {
     out[String(k)] = Math.max(0, Math.trunc(v));
   }
   for (const [guestId, val] of Object.entries(params.guestStats)) {
-    if (guestId && val > 0) {
-      out[`G:${guestId}`] = Math.trunc(val);
-    }
+    if (guestId && val > 0) out[`G:${guestId}`] = Math.trunc(val);
   }
   if (params.guestSnapshot && params.guestSnapshot.length > 0) {
     out[KEY_GUESTS_META] = params.guestSnapshot.map((g) => ({

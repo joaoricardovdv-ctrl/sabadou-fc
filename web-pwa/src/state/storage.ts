@@ -33,10 +33,7 @@ export function loadSession(): UserSessionState {
     return {
       ...DEFAULT_SESSION,
       ...parsed,
-      notifications: {
-        ...DEFAULT_SESSION.notifications,
-        ...(parsed.notifications ?? {}),
-      },
+      notifications: { ...DEFAULT_SESSION.notifications, ...(parsed.notifications ?? {}) },
     };
   } catch {
     return DEFAULT_SESSION;
@@ -47,7 +44,7 @@ export function saveSession(session: UserSessionState): void {
   try {
     localStorage.setItem(SESSION_KEY, JSON.stringify(session));
   } catch {
-    // ignore storage quota errors
+    // ignore
   }
 }
 

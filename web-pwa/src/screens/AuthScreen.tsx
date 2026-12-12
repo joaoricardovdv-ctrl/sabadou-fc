@@ -1,146 +1,106 @@
 import React, { useState } from 'react';
-import {
-  ArrowLeft,
-  Eye,
-  EyeOff,
-  Lock,
-  Mail,
-  Shield,
-  UserCheck,
-  Users,
-} from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Lock, Mail, Shield, Users } from 'lucide-react';
 import { ClubCrestLogo, PlayerAvatar, StarRatingBadge } from '../components/ClubComponents';
 import type { SabadouStore } from '../state/useSabadouStore';
-import type { Player } from '../types/models';
 
 export const AuthScreen: React.FC<{ store: SabadouStore }> = ({ store }) => {
-  const [tab, setTab] = useState<'PLAYER' | 'DIRECTOR'>('PLAYER');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [showPwd, setShowPwd] = useState(false);
-  const [claimSearch, setClaimSearch] = useState('');
-  const [confirmClaimPlayer, setConfirmClaimPlayer] = useState<Player | null>(null);
+  const [mode, setMode] = useState<'SELECT' | 'PLAYER' | 'DIRECTOR'>('SELECT');
+  const [emailInput, setEmailInput] = useState('');
+  const [passwordInput, setPasswordInput] = useState('');
+  const [slotSearch, setSlotSearch] = useState('');
 
-  // Step 2: Claim available player slot from the 28 mensalistas
+  const handleBack = () => {
+    store.setAuthError(null);
+    store.setPendingPlayerEmail(null);
+    setMode('SELECT');
+  };
+
   if (store.pendingPlayerEmail) {
     const filteredSlots = store.availableSlots.filter((p) =>
-      p.name.toLowerCase().includes(claimSearch.trim().toLowerCase())
+      p.name.toLowerCase().includes(slotSearch.trim().toLowerCase())
     );
     return (
       <div
         style={{
           minHeight: '100dvh',
-          background: 'linear-gradient(180deg, #132054 0%, #0B1333 65%, #070D24 100%)',
-          padding: '20px 16px 40px',
           display: 'flex',
+          alignItems: 'center',
           justifyContent: 'center',
+          padding: 18,
+          background: 'linear-gradient(160deg, #0B1333 0%, #132054 55%, #09102B 100%)',
         }}
       >
-        <div style={{ width: '100%', maxWidth: 540, display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <button
-              className="icon-btn"
-              onClick={() => store.setPendingPlayerEmail(null)}
-              aria-label="Voltar"
-              style={{ color: '#FFFFFF' }}
-            >
-              <ArrowLeft size={22} />
-            </button>
+        <div className="sport-card" style={{ width: '100%', maxWidth: 480, padding: 22 }}>
+          <button className="btn btn-ghost btn-sm" onClick={handleBack} style={{ marginBottom: 10, paddingLeft: 0 }}>
+            <ArrowLeft size={16} /> Voltar
+          </button>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }}>
+            <ClubCrestLogo customCrestUrl={store.clubConfig.customCrestUrl} size={46} />
             <div>
-              <h1 className="font-display" style={{ margin: 0, fontSize: 28, color: '#FFFFFF' }}>
-                REIVINDICAR VAGA
-              </h1>
-              <div style={{ fontSize: 13, color: '#94A7CE' }}>
-                Conectado como {store.pendingPlayerEmail}
-              </div>
+              <h2 className="font-display" style={{ margin: 0, fontSize: 26 }}>
+                VINCULE SUA VAGA
+              </h2>
+              <p style={{ margin: '2px 0 0', fontSize: 13, color: 'var(--text-secondary)' }}>
+                E-mail: <strong style={{ color: 'var(--text-primary)' }}>{store.pendingPlayerEmail}</strong>
+              </p>
             </div>
           </div>
-
-          <div className="sport-card" style={{ padding: 14 }}>
-            <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.45, color: 'var(--text-primary)' }}>
-              Selecione seu nome na lista de vagas livres cadastradas pela diretoria. Nos próximos
-              acessos com este e-mail você entrará direto na Home.
-            </p>
-          </div>
+          <p style={{ fontSize: 13.5, color: 'var(--text-secondary)', marginTop: 0 }}>
+            Selecione seu nome na lista oficial do elenco para vincular seu e-mail e entrar automaticamente nos próximos acessos.
+          </p>
 
           <input
             className="input"
-            placeholder="Buscar seu nome na lista..."
-            value={claimSearch}
-            onChange={(e) => setClaimSearch(e.target.value)}
+            placeholder="Buscar seu nome..."
+            value={slotSearch}
+            onChange={(e) => setSlotSearch(e.target.value)}
+            style={{ marginBottom: 12 }}
           />
 
+          {store.authError && (
+            <div className="badge badge-red" style={{ width: '100%', padding: '10px 12px', marginBottom: 12, borderRadius: 10 }}>
+              {store.authError}
+            </div>
+          )}
+
           {filteredSlots.length === 0 ? (
-            <div className="sport-card" style={{ padding: 24, textAlign: 'center' }}>
-              <Users size={36} color="var(--text-secondary)" />
-              <p style={{ margin: '10px 0 0', color: 'var(--text-secondary)' }}>
-                Nenhuma vaga livre encontrada. Peça à diretoria para liberar ou cadastrar seu nome.
-              </p>
+            <div className="sport-card-elevated" style={{ padding: 16, textAlign: 'center', color: 'var(--text-secondary)', fontSize: 13.5 }}>
+              Nenhuma vaga livre encontrada. Peça à Diretoria para cadastrar ou desvincular seu perfil.
             </div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              {filteredSlots.map((p) => (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 340, overflowY: 'auto' }}>
+              {filteredSlots.map((player) => (
                 <button
-                  key={p.id}
-                  className="sport-card"
-                  onClick={() => setConfirmClaimPlayer(p)}
+                  key={player.id}
+                  className="sport-card-elevated"
+                  disabled={store.isSyncing}
+                  onClick={() => store.claimPlayerSlot(player.id)}
                   style={{
-                    width: '100%',
-                    padding: '12px 14px',
+                    padding: '10px 12px',
                     display: 'flex',
                     alignItems: 'center',
-                    gap: 12,
+                    justifyContent: 'space-between',
+                    gap: 10,
                     textAlign: 'left',
+                    width: '100%',
                   }}
                 >
-                  <PlayerAvatar name={p.name} photoUrl={p.photoUrl} size={44} />
-                  <div style={{ flex: 1 }}>
-                    <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--text-primary)' }}>
-                      {p.name}
-                    </div>
-                    <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-                      Vaga livre • Toque para vincular
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                    <PlayerAvatar name={player.name} photoUrl={player.photoUrl} size={38} />
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 700, fontSize: 14.5, color: 'var(--text-primary)' }}>{player.name}</div>
+                      <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>Vaga livre • Clique para vincular</div>
                     </div>
                   </div>
-                  <StarRatingBadge stars={p.stars} />
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+                    <StarRatingBadge stars={player.stars} />
+                    <CheckCircle2 size={18} color="var(--positive-green)" />
+                  </div>
                 </button>
               ))}
             </div>
           )}
         </div>
-
-        {confirmClaimPlayer && (
-          <div className="overlay" onClick={() => setConfirmClaimPlayer(null)}>
-            <div className="modal-card" onClick={(e) => e.stopPropagation()}>
-              <h3 className="font-display" style={{ margin: '0 0 8px', fontSize: 24 }}>
-                CONFIRMAR VÍNCULO
-              </h3>
-              <p style={{ margin: '0 0 18px', fontSize: 14, color: 'var(--text-secondary)' }}>
-                Vincular o e-mail <strong>{store.pendingPlayerEmail}</strong> ao atleta{' '}
-                <strong>{confirmClaimPlayer.name}</strong>?
-              </p>
-              <div className="grid-2">
-                <button
-                  className="btn btn-outline"
-                  onClick={() => setConfirmClaimPlayer(null)}
-                >
-                  Cancelar
-                </button>
-                <button
-                  className="btn btn-primary"
-                  disabled={store.isSyncing}
-                  onClick={() => {
-                    const id = confirmClaimPlayer.id;
-                    setConfirmClaimPlayer(null);
-                    store.claimPlayerSlot(id);
-                  }}
-                >
-                  Confirmar
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
       </div>
     );
   }
@@ -149,183 +109,147 @@ export const AuthScreen: React.FC<{ store: SabadouStore }> = ({ store }) => {
     <div
       style={{
         minHeight: '100dvh',
-        background: 'linear-gradient(180deg, #132054 0%, #0B1333 65%, #070D24 100%)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        padding: '24px 16px',
+        padding: 18,
+        background: 'linear-gradient(160deg, #0B1333 0%, #132054 55%, #09102B 100%)',
       }}
     >
-      <div style={{ width: '100%', maxWidth: 440, display: 'flex', flexDirection: 'column', gap: 20 }}>
-        <div style={{ textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }}>
-          <ClubCrestLogo customCrestUrl={store.clubConfig.customCrestUrl} size={96} />
-          <div>
-            <h1
-              className="font-display"
-              style={{ margin: 0, fontSize: 38, color: '#FFFFFF', lineHeight: 1 }}
+      <div className="sport-card" style={{ width: '100%', maxWidth: 440, padding: 26 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', marginBottom: 22 }}>
+          <ClubCrestLogo customCrestUrl={store.clubConfig.customCrestUrl} size={86} />
+          <h1 className="font-display" style={{ margin: '14px 0 4px', fontSize: 34, lineHeight: 1, letterSpacing: '0.03em' }}>
+            {store.clubConfig.clubName.toUpperCase()}
+          </h1>
+          <p style={{ margin: 0, fontSize: 13.5, color: 'var(--text-secondary)' }}>
+            Gestão oficial da pelada de sábado • Web PWA
+          </p>
+        </div>
+
+        {mode === 'SELECT' && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <button
+              className="btn btn-primary"
+              style={{ width: '100%', minHeight: 52, fontSize: 15.5 }}
+              onClick={() => {
+                store.setAuthError(null);
+                setMode('PLAYER');
+              }}
             >
-              SABADOU FC
-            </h1>
-            <p style={{ margin: '6px 0 0', fontSize: 13.5, color: '#94A7CE' }}>
-              {store.clubConfig.clubName} • Portal Oficial
+              <Users size={20} /> Sou Jogador
+            </button>
+
+            <button
+              className="btn btn-secondary"
+              style={{ width: '100%', minHeight: 52, fontSize: 15.5 }}
+              onClick={() => {
+                store.setAuthError(null);
+                setMode('DIRECTOR');
+              }}
+            >
+              <Shield size={20} /> Sou da Diretoria
+            </button>
+
+            <p style={{ margin: '8px 0 0', textAlign: 'center', fontSize: 12, color: 'var(--text-secondary)' }}>
+              Conectado em tempo real ao banco oficial do clube ({store.players.length} atletas no elenco)
             </p>
           </div>
-        </div>
+        )}
 
-        <div className="sport-card" style={{ padding: 20 }}>
-          {/* Role tabs */}
-          <div
-            className="grid-2"
-            style={{
-              background: 'var(--input-bg)',
-              padding: 4,
-              borderRadius: 12,
-              marginBottom: 18,
-              border: '1px solid var(--border-subtle)',
+        {mode === 'PLAYER' && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              store.identifyPlayerByEmail(emailInput);
             }}
+            style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
           >
             <button
-              className="btn btn-sm"
-              style={{
-                background: tab === 'PLAYER' ? 'var(--accent-red)' : 'transparent',
-                color: tab === 'PLAYER' ? '#FFFFFF' : 'var(--text-secondary)',
-              }}
-              onClick={() => {
-                setTab('PLAYER');
-                store.setAuthError(null);
-              }}
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={handleBack}
+              style={{ alignSelf: 'flex-start', paddingLeft: 0 }}
             >
-              <UserCheck size={16} /> Jogador
+              <ArrowLeft size={16} /> Trocar perfil
             </button>
+            <div>
+              <label className="field-label">Seu E-mail</label>
+              <div style={{ position: 'relative' }}>
+                <input
+                  className="input"
+                  type="email"
+                  autoFocus
+                  required
+                  placeholder="ex: seuemail@gmail.com"
+                  value={emailInput}
+                  onChange={(e) => setEmailInput(e.target.value)}
+                />
+              </div>
+              <p style={{ margin: '6px 0 0', fontSize: 12, color: 'var(--text-secondary)' }}>
+                Se for seu primeiro acesso, você escolherá seu nome na lista oficial do Sabadou FC.
+              </p>
+            </div>
+            {store.authError && (
+              <div className="badge badge-red" style={{ width: '100%', padding: '10px 12px', borderRadius: 10 }}>
+                {store.authError}
+              </div>
+            )}
+            <button type="submit" className="btn btn-primary" style={{ width: '100%', minHeight: 48 }}>
+              <Mail size={18} /> Entrar como Jogador
+            </button>
+          </form>
+        )}
+
+        {mode === 'DIRECTOR' && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              store.attemptDirectorLogin(passwordInput);
+            }}
+            style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
+          >
             <button
-              className="btn btn-sm"
-              style={{
-                background: tab === 'DIRECTOR' ? 'var(--accent-red)' : 'transparent',
-                color: tab === 'DIRECTOR' ? '#FFFFFF' : 'var(--text-secondary)',
-              }}
-              onClick={() => {
-                setTab('DIRECTOR');
-                store.setAuthError(null);
-              }}
+              type="button"
+              className="btn btn-ghost btn-sm"
+              onClick={handleBack}
+              style={{ alignSelf: 'flex-start', paddingLeft: 0 }}
             >
-              <Shield size={16} /> Diretoria
+              <ArrowLeft size={16} /> Trocar perfil
             </button>
-          </div>
-
-          {tab === 'PLAYER' ? (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                store.identifyPlayerByEmail(email);
-              }}
-              style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
-            >
-              <div>
-                <label className="field-label">Seu e-mail de jogador</label>
-                <div style={{ position: 'relative' }}>
-                  <Mail
-                    size={17}
-                    color="var(--text-secondary)"
-                    style={{ position: 'absolute', left: 13, top: 13 }}
-                  />
-                  <input
-                    type="email"
-                    className="input"
-                    style={{ paddingLeft: 40 }}
-                    placeholder="seuemail@gmail.com"
-                    value={email}
-                    onChange={(e) => {
-                      setEmail(e.target.value);
-                      store.setAuthError(null);
-                    }}
-                    required
-                  />
-                </div>
-                <p style={{ margin: '6px 0 0', fontSize: 12, color: 'var(--text-secondary)' }}>
-                  Se for seu primeiro acesso, você escolherá seu nome entre os{' '}
-                  {store.players.length} mensalistas cadastrados pela diretoria.
-                </p>
-              </div>
-
-              {store.authError && (
-                <div className="badge badge-red" style={{ padding: '8px 12px', borderRadius: 10 }}>
-                  {store.authError}
-                </div>
-              )}
-
-              <button type="submit" className="btn btn-primary" style={{ width: '100%' }}>
-                Entrar como Jogador
-              </button>
-            </form>
-          ) : (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                store.attemptDirectorLogin(password);
-              }}
-              style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
-            >
-              <div>
-                <label className="field-label">Senha da Diretoria</label>
-                <div style={{ position: 'relative' }}>
-                  <Lock
-                    size={17}
-                    color="var(--text-secondary)"
-                    style={{ position: 'absolute', left: 13, top: 13 }}
-                  />
-                  <input
-                    type={showPwd ? 'text' : 'password'}
-                    className="input"
-                    style={{ paddingLeft: 40, paddingRight: 44 }}
-                    placeholder="Digite a senha mestra"
-                    value={password}
-                    onChange={(e) => {
-                      setPassword(e.target.value);
-                      store.setAuthError(null);
-                    }}
-                    disabled={store.lockoutRemainingSeconds > 0}
-                    required
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPwd((v) => !v)}
-                    aria-label="Mostrar senha"
-                    style={{
-                      position: 'absolute',
-                      right: 10,
-                      top: 8,
-                      padding: 4,
-                      color: 'var(--text-secondary)',
-                    }}
-                  >
-                    {showPwd ? <EyeOff size={18} /> : <Eye size={18} />}
-                  </button>
-                </div>
-              </div>
-
-              {store.lockoutRemainingSeconds > 0 && (
-                <div className="badge badge-amber" style={{ padding: '8px 12px', borderRadius: 10 }}>
-                  Bloqueado por {store.lockoutRemainingSeconds}s
-                </div>
-              )}
-
-              {store.authError && (
-                <div className="badge badge-red" style={{ padding: '8px 12px', borderRadius: 10 }}>
-                  {store.authError}
-                </div>
-              )}
-
-              <button
-                type="submit"
-                className="btn btn-primary"
-                style={{ width: '100%' }}
+            <div>
+              <label className="field-label">Senha da Diretoria</label>
+              <input
+                className="input"
+                type="password"
+                autoFocus
+                required
                 disabled={store.lockoutRemainingSeconds > 0}
-              >
-                Acessar Painel da Diretoria
-              </button>
-            </form>
-          )}
-        </div>
+                placeholder="Digite a senha mestra..."
+                value={passwordInput}
+                onChange={(e) => setPasswordInput(e.target.value)}
+              />
+            </div>
+            {store.lockoutRemainingSeconds > 0 && (
+              <div className="badge badge-amber" style={{ width: '100%', padding: '10px 12px', borderRadius: 10 }}>
+                Bloqueado por segurança: aguarde {store.lockoutRemainingSeconds}s
+              </div>
+            )}
+            {store.authError && (
+              <div className="badge badge-red" style={{ width: '100%', padding: '10px 12px', borderRadius: 10 }}>
+                {store.authError}
+              </div>
+            )}
+            <button
+              type="submit"
+              className="btn btn-primary"
+              style={{ width: '100%', minHeight: 48 }}
+              disabled={store.lockoutRemainingSeconds > 0}
+            >
+              <Lock size={18} /> Acessar Painel da Diretoria
+            </button>
+          </form>
+        )}
       </div>
     </div>
   );

@@ -2,11 +2,10 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
-  ArrowLeftRight,
   Check,
   CheckCircle2,
+  Dice5,
   Edit3,
-  Lock,
   Minus,
   Plus,
   RefreshCw,
@@ -22,158 +21,50 @@ import {
 import { PlayerAvatar, SectionHeader, StarRatingBadge } from '../components/ClubComponents';
 import { TeamDrawEngine } from '../domain/teamDrawEngine';
 import { ShareContentFactory, type ShareContentPayload } from '../share/shareModels';
-import { SharePreviewModal } from '../share/SharePreviewModal';
 import type { SabadouStore } from '../state/useSabadouStore';
-import type { DrawStage, MatchTeam } from '../types/models';
+import type { GuestParticipant, MatchTeam } from '../types/models';
 
-const STAGE_ORDER: DrawStage[] = [
-  'AWAITING_RELEASE',
-  'POLL_OPEN',
-  'DRAFT_TEAMS',
-  'MATCH_DAY_PUBLISHED',
-];
+interface DrawAndMatchScreenProps {
+  store: SabadouStore;
+  onShare: (payload: ShareContentPayload) => void;
+}
 
-const STAGE_LABELS = ['1. Liberação', '2. Enquete', '3. Rascunho', '4. Súmula'];
-
-export const DrawAndMatchScreen: React.FC<{ store: SabadouStore }> = ({ store }) => {
+export const DrawAndMatchScreen: React.FC<DrawAndMatchScreenProps> = ({ store, onShare }) => {
   const isDirector = store.session.role === 'DIRECTOR';
   const stage = store.drawState.stage;
-  const activeIdx = STAGE_ORDER.indexOf(stage);
 
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      {/* Stage Stepper */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 6 }}>
-        {STAGE_LABELS.map((label, idx) => {
-          const isActive = idx === activeIdx;
-          const isDone = idx < activeIdx;
-          return (
-            <div
-              key={label}
-              style={{
-                textAlign: 'center',
-                padding: '7px 4px',
-                borderRadius: 8,
-                fontSize: 11.5,
-                fontWeight: 700,
-                whiteSpace: 'nowrap',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                background: isActive
-                  ? 'var(--accent-red)'
-                  : isDone
-                    ? 'rgba(34,197,94,0.2)'
-                    : 'var(--card-bg)',
-                color: isActive
-                  ? '#FFFFFF'
-                  : isDone
-                    ? 'var(--positive-green)'
-                    : 'var(--text-secondary)',
-                border: `1px solid ${
-                  isActive
-                    ? 'var(--accent-red)'
-                    : isDone
-                      ? 'var(--positive-green)'
-                      : 'var(--border-subtle)'
-                }`,
-              }}
-            >
-              {label}
-            </div>
-          );
-        })}
-      </div>
-
-      {stage === 'AWAITING_RELEASE' && <StageOneAwaiting store={store} isDirector={isDirector} />}
-      {stage === 'POLL_OPEN' && <StageTwoPollOpen store={store} isDirector={isDirector} />}
-      {stage === 'DRAFT_TEAMS' && <StageThreeDraftTeams store={store} isDirector={isDirector} />}
-      {stage === 'MATCH_DAY_PUBLISHED' && (
-        <StageFourMatchDayAndSummary store={store} isDirector={isDirector} />
-      )}
-    </div>
-  );
-};
-
-/* ---------------- STAGE 1: AWAITING RELEASE ---------------- */
-const StageOneAwaiting: React.FC<{ store: SabadouStore; isDirector: boolean }> = ({
-  store,
-  isDirector,
-}) => {
-  const [question, setQuestion] = useState(store.drawState.pollQuestion);
+  const [pollQuestion, setPollQuestion] = useState(store.drawState.pollQuestion);
   const [yesText, setYesText] = useState(store.drawState.yesButtonText);
   const [noText, setNoText] = useState(store.drawState.noButtonText);
 
-  if (!isDirector) {
-    return (
-      <div className="sport-card" style={{ padding: 28, textAlign: 'center' }}>
-        <Lock size={44} color="var(--draw-amber)" />
-        <h3 className="font-display" style={{ margin: '12px 0 6px', fontSize: 28 }}>
-          AGUARDANDO LIBERAÇÃO DA ENQUETE
-        </h3>
-        <p style={{ margin: 0, fontSize: 14, color: 'var(--text-secondary)' }}>
-          Assim que a diretoria abrir a convocação da semana, você poderá confirmar sua presença
-          aqui.
-        </p>
-      </div>
-    );
-  }
-
-  return (
-    <div className="sport-card" style={{ padding: 18, display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <SectionHeader
-        title="Liberar Enquete da Semana"
-        subtitle="Personalize a pergunta e os botões de confirmação"
-      />
-      <div>
-        <label className="field-label">Pergunta da enquete</label>
-        <input className="input" value={question} onChange={(e) => setQuestion(e.target.value)} />
-      </div>
-      <div className="grid-2">
-        <div>
-          <label className="field-label">Botão Confirmar</label>
-          <input className="input" value={yesText} onChange={(e) => setYesText(e.target.value)} />
-        </div>
-        <div>
-          <label className="field-label">Botão Não Vou</label>
-          <input className="input" value={noText} onChange={(e) => setNoText(e.target.value)} />
-        </div>
-      </div>
-      <button
-        className="btn btn-primary"
-        disabled={store.isSyncing}
-        onClick={() => store.releasePoll(question, yesText, noText)}
-      >
-        <Send size={17} /> Liberar Enquete Agora
-      </button>
-    </div>
-  );
-};
-
-/* ---------------- STAGE 2: POLL OPEN ---------------- */
-const StageTwoPollOpen: React.FC<{ store: SabadouStore; isDirector: boolean }> = ({
-  store,
-  isDirector,
-}) => {
-  const [showAddGuest, setShowAddGuest] = useState(false);
   const [guestName, setGuestName] = useState('');
-  const [guestStars, setGuestStars] = useState(3.5);
+  const [guestStars, setGuestStars] = useState(3.0);
+
   const [showIncompleteModal, setShowIncompleteModal] = useState(false);
-  const [showMultiGuestModal, setShowMultiGuestModal] = useState(false);
-  const [multiGuests, setMultiGuests] = useState<Array<{ name: string; stars: number }>>([]);
+  const [showQuickGuestsModal, setShowQuickGuestsModal] = useState(false);
+  const [quickGuests, setQuickGuests] = useState<Array<{ name: string; stars: number }>>([]);
+
+  const [renamingTeam, setRenamingTeam] = useState<MatchTeam | null>(null);
+  const [renameValue, setRenameValue] = useState('');
+  const [movingKey, setMovingKey] = useState<string | null>(null);
+
+  const playersById = useMemo(
+    () => new Map(store.players.map((p) => [p.id, p])),
+    [store.players]
+  );
+
+  const guestsById = useMemo(
+    () => new Map(store.allKnownGuests.map((g) => [g.id, g])),
+    [store.allKnownGuests]
+  );
 
   const confirmedPlayers = useMemo(
     () => store.players.filter((p) => store.drawState.votes[p.id] === true),
     [store.players, store.drawState.votes]
   );
+
   const declinedPlayers = useMemo(
     () => store.players.filter((p) => store.drawState.votes[p.id] === false),
-    [store.players, store.drawState.votes]
-  );
-  const unvotedPlayers = useMemo(
-    () =>
-      store.players.filter(
-        (p) => !Object.prototype.hasOwnProperty.call(store.drawState.votes, p.id)
-      ),
     [store.players, store.drawState.votes]
   );
 
@@ -183,290 +74,530 @@ const StageTwoPollOpen: React.FC<{ store: SabadouStore; isDirector: boolean }> =
     [totalConfirmed]
   );
 
-  const myPlayer = store.loggedInPlayer;
-  const myVote = myPlayer ? store.drawState.votes[myPlayer.id] : undefined;
+  const stageStep =
+    stage === 'AWAITING_RELEASE'
+      ? 1
+      : stage === 'POLL_OPEN'
+        ? 2
+        : stage === 'DRAFT_TEAMS'
+          ? 3
+          : 4;
 
   const handleDrawClick = () => {
-    if (totalConfirmed < 5 && completion.missingForNextTeam > 0) {
-      setShowIncompleteModal(true);
+    if (totalConfirmed === 0) {
+      store.showToast('Nenhum jogador confirmado ainda.');
       return;
     }
     if (!completion.isExactMultiple) {
       setShowIncompleteModal(true);
-      return;
+    } else {
+      store.generateDraftTeams();
     }
-    store.generateDraftTeams();
   };
 
-  const openMultiGuestFlow = () => {
-    const count = Math.max(1, completion.missingForNextTeam);
-    const startIdx = store.drawState.guests.length + 1;
-    setMultiGuests(
-      Array.from({ length: count }, (_, i) => ({
-        name: `Convidado ${startIdx + i}`,
-        stars: 3.5,
+  const openQuickGuestsFlow = () => {
+    const missing = completion.missingForNextTeam || 1;
+    const baseIdx = store.drawState.guests.length + 1;
+    setQuickGuests(
+      Array.from({ length: missing }, (_, i) => ({
+        name: `Convidado ${baseIdx + i}`,
+        stars: 3.0,
       }))
     );
     setShowIncompleteModal(false);
-    setShowMultiGuestModal(true);
+    setShowQuickGuestsModal(true);
   };
 
+  const resolveMemberInfo = (key: string): { name: string; stars: number; photoUrl: string | null; isGuest: boolean } => {
+    if (key.startsWith('P:')) {
+      const p = playersById.get(Number(key.slice(2)));
+      return { name: p?.name ?? 'Atleta', stars: p?.stars ?? 3, photoUrl: p?.photoUrl ?? null, isGuest: false };
+    }
+    const g = guestsById.get(key.slice(2));
+    return { name: g?.name ?? 'Convidado', stars: g?.stars ?? 3, photoUrl: null, isGuest: true };
+  };
+
+  const spread = useMemo(
+    () => TeamDrawEngine.maxTeamAverageSpread(store.drawState.teams, playersById, guestsById),
+    [store.drawState.teams, playersById, guestsById]
+  );
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      {/* Poll Card */}
-      <div
-        className="sport-card"
-        style={{
-          padding: 18,
-          background: 'linear-gradient(135deg, #132054 0%, var(--card-bg) 100%)',
-        }}
-      >
-        <span className="badge badge-green">ENQUETE ABERTA</span>
-        <h3 className="font-display" style={{ margin: '8px 0 4px', fontSize: 30, color: '#FFFFFF' }}>
-          {store.drawState.pollQuestion}
-        </h3>
-        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', fontSize: 13, color: '#D9E2F5' }}>
-          <span>✅ Confirmados: {totalConfirmed}</span>
-          <span>❌ Não vão: {declinedPlayers.length}</span>
-          <span>⏳ Pendentes: {unvotedPlayers.length}</span>
-        </div>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      <SectionHeader
+        title="SORTEIO & PELADA"
+        subtitle={`Etapa ${stageStep} de 4 • ${
+          stage === 'AWAITING_RELEASE'
+            ? 'Aguardando enquete'
+            : stage === 'POLL_OPEN'
+              ? 'Enquete aberta'
+              : stage === 'DRAFT_TEAMS'
+                ? 'Rascunho dos times'
+                : 'Times publicados'
+        }`}
+      />
 
-        {/* Player voting buttons */}
-        {!isDirector && myPlayer && (
-          <div className="grid-2" style={{ marginTop: 14 }}>
-            <button
-              className="btn"
-              style={{
-                background: myVote === true ? 'var(--positive-green)' : 'rgba(255,255,255,0.1)',
-                color: '#FFFFFF',
-                border: myVote === true ? '2px solid #FFFFFF' : '1px solid rgba(255,255,255,0.2)',
-              }}
-              disabled={store.isSyncing}
-              onClick={() => store.castVote(myPlayer.id, true)}
-            >
-              <Check size={17} /> {store.drawState.yesButtonText}
-            </button>
-            <button
-              className="btn"
-              style={{
-                background: myVote === false ? 'var(--accent-red)' : 'rgba(255,255,255,0.1)',
-                color: '#FFFFFF',
-                border: myVote === false ? '2px solid #FFFFFF' : '1px solid rgba(255,255,255,0.2)',
-              }}
-              disabled={store.isSyncing}
-              onClick={() => store.castVote(myPlayer.id, false)}
-            >
-              <X size={17} /> {store.drawState.noButtonText}
-            </button>
-          </div>
-        )}
-      </div>
-
-      {/* Director controls */}
-      {isDirector && (
-        <div className="sport-card" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <div style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
-              {completion.isExactMultiple ? (
-                <span style={{ color: 'var(--positive-green)', fontWeight: 700 }}>
-                  ✓ {completion.completeTeams} time(s) completo(s) de 5 jogadores!
-                </span>
-              ) : (
-                <span style={{ color: 'var(--draw-amber)', fontWeight: 700 }}>
-                  Faltam {completion.missingForNextTeam} jogador(es) para completar{' '}
-                  {completion.nextTeamCount} time(s) de 5
-                </span>
-              )}
-            </div>
-          </div>
-          <div className="grid-2">
-            <button className="btn btn-secondary" onClick={() => setShowAddGuest(true)}>
-              <UserPlus size={16} /> + Convidado
-            </button>
-            <button
-              className="btn btn-primary"
-              disabled={store.isSyncing || totalConfirmed === 0}
-              onClick={handleDrawClick}
-            >
-              <Shuffle size={16} /> Sortear Times
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Guests List */}
-      {store.drawState.guests.length > 0 && (
-        <div className="sport-card" style={{ padding: 14 }}>
-          <SectionHeader
-            title={`Convidados (${store.drawState.guests.length})`}
-            subtitle="Entram no sorteio, não pontuam no ranking geral"
-          />
-          <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {store.drawState.guests.map((g) => (
+      {/* 4-Step Progress Bar */}
+      <div className="sport-card" style={{ padding: 12 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6 }}>
+          {['1. Liberar', '2. Enquete', '3. Rascunho', '4. Jogo'].map((label, idx) => {
+            const active = stageStep === idx + 1;
+            const done = stageStep > idx + 1;
+            return (
               <div
-                key={g.id}
-                className="sport-card-elevated"
+                key={label}
                 style={{
-                  padding: '9px 12px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
+                  textAlign: 'center',
+                  padding: '8px 4px',
+                  borderRadius: 10,
+                  fontSize: 12,
+                  fontWeight: 700,
+                  background: active
+                    ? 'var(--accent-red)'
+                    : done
+                      ? 'rgba(34,197,94,0.2)'
+                      : 'var(--card-elevated)',
+                  color: active ? '#FFF' : done ? 'var(--positive-green)' : 'var(--text-secondary)',
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <span style={{ fontWeight: 700, fontSize: 14 }}>{g.name}</span>
-                  <StarRatingBadge stars={g.stars} />
-                </div>
-                {isDirector && (
-                  <button
-                    className="icon-btn"
-                    style={{ width: 32, height: 32 }}
-                    onClick={() => store.removeGuest(g.id)}
-                    aria-label="Remover convidado"
-                  >
-                    <Trash2 size={15} color="var(--accent-red)" />
-                  </button>
-                )}
+                {label}
               </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Confirmed Players */}
-      <div className="sport-card" style={{ padding: 14 }}>
-        <SectionHeader title={`Confirmados (${confirmedPlayers.length})`} />
-        <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {confirmedPlayers.length === 0 ? (
-            <div style={{ fontSize: 13, color: 'var(--text-secondary)', padding: '6px 0' }}>
-              Nenhum mensalista confirmou ainda.
-            </div>
-          ) : (
-            confirmedPlayers.map((p) => (
-              <div
-                key={p.id}
-                style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '4px 0' }}
-              >
-                <PlayerAvatar name={p.name} photoUrl={p.photoUrl} size={36} />
-                <span style={{ flex: 1, fontWeight: 600, fontSize: 14 }}>{p.name}</span>
-                <StarRatingBadge stars={p.stars} />
-                {isDirector && (
-                  <button
-                    className="btn btn-outline btn-sm"
-                    onClick={() => store.castVote(p.id, false)}
-                  >
-                    Tirar
-                  </button>
-                )}
-              </div>
-            ))
-          )}
+            );
+          })}
         </div>
       </div>
 
-      {/* Director quick vote toggle for pending/declined players */}
-      {isDirector && (unvotedPlayers.length > 0 || declinedPlayers.length > 0) && (
-        <div className="sport-card" style={{ padding: 14 }}>
-          <SectionHeader
-            title={`Outros Mensalistas (${unvotedPlayers.length + declinedPlayers.length})`}
-            subtitle="Diretoria pode confirmar ou marcar ausência manualmente"
-          />
-          <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {[...unvotedPlayers, ...declinedPlayers].map((p) => {
-              const declined = store.drawState.votes[p.id] === false;
-              return (
-                <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <PlayerAvatar name={p.name} photoUrl={p.photoUrl} size={34} />
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontWeight: 600, fontSize: 13.5 }}>{p.name}</div>
-                    <div style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
-                      {declined ? 'Marcou que não vai' : 'Ainda não votou'}
-                    </div>
-                  </div>
-                  <button
-                    className="btn btn-green btn-sm"
-                    onClick={() => store.castVote(p.id, true)}
-                  >
-                    Confirmar
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* Add Single Guest Modal */}
-      {showAddGuest && (
-        <div className="overlay" onClick={() => setShowAddGuest(false)}>
-          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
-            <h3 className="font-display" style={{ margin: '0 0 12px', fontSize: 26 }}>
-              ADICIONAR CONVIDADO
-            </h3>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      {/* STAGE 1: AWAITING RELEASE */}
+      {stage === 'AWAITING_RELEASE' && (
+        <div className="sport-card" style={{ padding: 18 }}>
+          {isDirector ? (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                store.releasePoll(pollQuestion, yesText, noText);
+              }}
+              style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
+            >
+              <h3 className="font-display" style={{ margin: 0, fontSize: 26 }}>
+                LIBERAR ENQUETE DA SEMANA
+              </h3>
               <div>
-                <label className="field-label">Nome do convidado</label>
+                <label className="field-label">Pergunta da Enquete</label>
                 <input
                   className="input"
-                  placeholder={`Convidado ${store.drawState.guests.length + 1}`}
-                  value={guestName}
-                  onChange={(e) => setGuestName(e.target.value)}
-                />
-              </div>
-              <div>
-                <label className="field-label">Nível (Estrelas): ★ {guestStars.toFixed(1)}</label>
-                <input
-                  type="range"
-                  min={1}
-                  max={5}
-                  step={0.5}
-                  value={guestStars}
-                  onChange={(e) => setGuestStars(Number(e.target.value))}
-                  style={{ width: '100%' }}
+                  value={pollQuestion}
+                  onChange={(e) => setPollQuestion(e.target.value)}
                 />
               </div>
               <div className="grid-2">
-                <button className="btn btn-outline" onClick={() => setShowAddGuest(false)}>
-                  Cancelar
+                <div>
+                  <label className="field-label">Botão Confirmar</label>
+                  <input className="input" value={yesText} onChange={(e) => setYesText(e.target.value)} />
+                </div>
+                <div>
+                  <label className="field-label">Botão Ausência</label>
+                  <input className="input" value={noText} onChange={(e) => setNoText(e.target.value)} />
+                </div>
+              </div>
+              <button type="submit" className="btn btn-primary" disabled={store.isSyncing}>
+                <Send size={17} /> {store.isSyncing ? 'Liberando...' : 'Abrir Enquete para Jogadores'}
+              </button>
+            </form>
+          ) : (
+            <div style={{ textAlign: 'center', padding: '16px 8px' }}>
+              <Dice5 size={42} color="var(--text-secondary)" />
+              <h3 className="font-display" style={{ margin: '10px 0 6px', fontSize: 24 }}>
+                AGUARDANDO A ENQUETE DA SEMANA
+              </h3>
+              <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: 13.5 }}>
+                Assim que a Diretoria abrir a lista da pelada, você receberá o aviso na tela inicial para confirmar presença.
+              </p>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* STAGE 2: POLL OPEN */}
+      {stage === 'POLL_OPEN' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div className="sport-card" style={{ padding: 18 }}>
+            <span className="badge badge-green">ENQUETE ABERTA</span>
+            <h3 className="font-display" style={{ margin: '8px 0 6px', fontSize: 28 }}>
+              {store.drawState.pollQuestion}
+            </h3>
+            <p style={{ margin: '0 0 14px', fontSize: 13.5, color: 'var(--text-secondary)' }}>
+              Confirmados: <strong>{totalConfirmed}</strong> ({confirmedPlayers.length} mensalistas +{' '}
+              {store.drawState.guests.length} convidados) • Não vão: <strong>{declinedPlayers.length}</strong>
+            </p>
+
+            {!isDirector && store.loggedInPlayer && (
+              <div className="grid-2">
+                <button
+                  className={`btn ${
+                    store.drawState.votes[store.loggedInPlayer.id] === true ? 'btn-green' : 'btn-secondary'
+                  }`}
+                  disabled={store.isSyncing}
+                  onClick={() => store.castVote(store.loggedInPlayer!.id, true)}
+                >
+                  <Check size={18} /> {store.drawState.yesButtonText}
                 </button>
                 <button
-                  className="btn btn-primary"
-                  onClick={async () => {
-                    await store.addGuest(guestName, guestStars);
-                    setGuestName('');
-                    setGuestStars(3.5);
-                    setShowAddGuest(false);
-                  }}
+                  className={`btn ${
+                    store.drawState.votes[store.loggedInPlayer.id] === false ? 'btn-primary' : 'btn-secondary'
+                  }`}
+                  disabled={store.isSyncing}
+                  onClick={() => store.castVote(store.loggedInPlayer!.id, false)}
                 >
-                  Adicionar
+                  <X size={18} /> {store.drawState.noButtonText}
                 </button>
               </div>
+            )}
+
+            {isDirector && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div className="sport-card-elevated" style={{ padding: 12, fontSize: 13 }}>
+                  {completion.isExactMultiple ? (
+                    <span style={{ color: 'var(--positive-green)', fontWeight: 700 }}>
+                      ✓ Número exato! {totalConfirmed} confirmados formam {completion.completeTeams} times completos de 5 jogadores.
+                    </span>
+                  ) : (
+                    <span style={{ color: 'var(--draw-amber)', fontWeight: 700 }}>
+                      ⚠️ {totalConfirmed} confirmados: faltam {completion.missingForNextTeam} jogador(es) para completar{' '}
+                      {completion.nextTeamCount} time(s) de 5.
+                    </span>
+                  )}
+                </div>
+                <button
+                  className="btn btn-primary"
+                  style={{ width: '100%' }}
+                  disabled={store.isSyncing || totalConfirmed === 0}
+                  onClick={handleDrawClick}
+                >
+                  <Shuffle size={18} /> Sortear Times Equilibrados
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Director Guest Management */}
+          {isDirector && (
+            <div className="sport-card" style={{ padding: 16 }}>
+              <h4 className="font-display" style={{ margin: '0 0 10px', fontSize: 21 }}>
+                ADICIONAR CONVIDADO AVULSO
+              </h4>
+              <p style={{ margin: '0 0 12px', fontSize: 12.5, color: 'var(--text-secondary)' }}>
+                Convidados entram no sorteio e podem vencer destaques do dia, mas seus dados não entram no ranking geral.
+              </p>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <input
+                  className="input"
+                  placeholder="Nome do convidado (ex: Lucas Primo)"
+                  value={guestName}
+                  onChange={(e) => setGuestName(e.target.value)}
+                />
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                  <span style={{ fontSize: 13, fontWeight: 700 }}>Nível: ★ {guestStars.toFixed(1)}</span>
+                  <input
+                    type="range"
+                    min={1}
+                    max={5}
+                    step={0.5}
+                    value={guestStars}
+                    onChange={(e) => setGuestStars(Number(e.target.value))}
+                    style={{ flex: 1, accentColor: 'var(--accent-red)' }}
+                  />
+                  <button
+                    className="btn btn-secondary btn-sm"
+                    disabled={store.isSyncing}
+                    onClick={async () => {
+                      await store.addGuest(guestName, guestStars);
+                      setGuestName('');
+                      setGuestStars(3.0);
+                    }}
+                  >
+                    <UserPlus size={15} /> Adicionar
+                  </button>
+                </div>
+              </div>
+
+              {store.drawState.guests.length > 0 && (
+                <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  {store.drawState.guests.map((g) => (
+                    <div
+                      key={g.id}
+                      className="sport-card-elevated"
+                      style={{
+                        padding: '8px 12px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <strong>{g.name}</strong>
+                        <span className="badge badge-amber">Convidado</span>
+                        <StarRatingBadge stars={g.stars} />
+                      </div>
+                      <button
+                        className="icon-btn"
+                        style={{ width: 32, height: 32 }}
+                        onClick={() => store.removeGuest(g.id)}
+                      >
+                        <Trash2 size={15} color="#FF6B77" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Confirmed & Vote Override List */}
+          <div className="sport-card" style={{ padding: 16 }}>
+            <h4 className="font-display" style={{ margin: '0 0 10px', fontSize: 21 }}>
+              LISTA DE PRESENÇA ({store.players.length} MENSALISTAS)
+            </h4>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {store.players.map((p) => {
+                const vote = store.drawState.votes[p.id];
+                return (
+                  <div
+                    key={p.id}
+                    className="sport-card-elevated"
+                    style={{
+                      padding: '8px 10px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 10,
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                      <PlayerAvatar name={p.name} photoUrl={p.photoUrl} size={34} />
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontWeight: 700, fontSize: 13.5 }}>{p.name}</div>
+                        <StarRatingBadge stars={p.stars} />
+                      </div>
+                    </div>
+
+                    {isDirector ? (
+                      <div style={{ display: 'flex', gap: 6 }}>
+                        <button
+                          className={`btn btn-sm ${vote === true ? 'btn-green' : 'btn-outline'}`}
+                          style={{ minHeight: 32, padding: '4px 10px' }}
+                          onClick={() => store.castVote(p.id, true)}
+                        >
+                          Sim
+                        </button>
+                        <button
+                          className={`btn btn-sm ${vote === false ? 'btn-primary' : 'btn-outline'}`}
+                          style={{ minHeight: 32, padding: '4px 10px' }}
+                          onClick={() => store.castVote(p.id, false)}
+                        >
+                          Não
+                        </button>
+                      </div>
+                    ) : (
+                      <span
+                        className={`badge ${
+                          vote === true ? 'badge-green' : vote === false ? 'badge-red' : 'badge-amber'
+                        }`}
+                      >
+                        {vote === true ? 'Confirmado' : vote === false ? 'Não vai' : 'Pendente'}
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>
       )}
 
-      {/* Incomplete Team Warning Modal */}
+      {/* STAGE 3: DRAFT TEAMS */}
+      {stage === 'DRAFT_TEAMS' && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+          {!isDirector ? (
+            <div className="sport-card" style={{ padding: 22, textAlign: 'center' }}>
+              <Shuffle size={40} color="var(--star-gold)" />
+              <h3 className="font-display" style={{ margin: '10px 0 6px', fontSize: 26 }}>
+                DIRETORIA DEFININDO OS TIMES
+              </h3>
+              <p style={{ margin: 0, color: 'var(--text-secondary)', fontSize: 13.5 }}>
+                A enquete foi encerrada e os times equilibrados estão sendo revisados pela Diretoria. Em instantes serão publicados!
+              </p>
+            </div>
+          ) : (
+            <>
+              <div className="sport-card" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: 14 }}>
+                      Equilíbrio Técnico (Diferença Máx. entre Médias)
+                    </div>
+                    <div style={{ fontSize: 12.5, color: 'var(--positive-green)', fontWeight: 700 }}>
+                      Spread: {spread.toFixed(2)} ★ • {store.drawState.teams.length} times de 5 atletas
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <button className="btn btn-secondary btn-sm" onClick={store.backToPoll} disabled={store.isSyncing}>
+                      <ArrowLeft size={15} /> Voltar à Enquete
+                    </button>
+                    <button className="btn btn-secondary btn-sm" onClick={store.generateDraftTeams} disabled={store.isSyncing}>
+                      <RefreshCw size={15} /> Re-sortear
+                    </button>
+                  </div>
+                </div>
+                <button
+                  className="btn btn-green"
+                  style={{ width: '100%' }}
+                  disabled={store.isSyncing || store.drawState.teams.length === 0}
+                  onClick={store.publishTeams}
+                >
+                  <CheckCircle2 size={18} /> Publicar Times para Toda a Pelada
+                </button>
+              </div>
+
+              {store.drawState.teams.map((team) => {
+                const avg =
+                  team.memberKeys.length > 0
+                    ? team.memberKeys.reduce((acc, k) => acc + resolveMemberInfo(k).stars, 0) /
+                      team.memberKeys.length
+                    : 0;
+                return (
+                  <div key={team.id} className="sport-card" style={{ padding: 14 }}>
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        marginBottom: 10,
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <h4 className="font-display" style={{ margin: 0, fontSize: 23 }}>
+                          {team.name}
+                        </h4>
+                        <span className="badge badge-gold">Média ★ {avg.toFixed(2)}</span>
+                      </div>
+                      <button
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => {
+                          setRenamingTeam(team);
+                          setRenameValue(team.name);
+                        }}
+                      >
+                        <Edit3 size={14} /> Renomear
+                      </button>
+                    </div>
+
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                      {team.memberKeys.map((key) => {
+                        const info = resolveMemberInfo(key);
+                        return (
+                          <div
+                            key={key}
+                            className="sport-card-elevated"
+                            style={{
+                              padding: '8px 10px',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              gap: 8,
+                            }}
+                          >
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                              <PlayerAvatar name={info.name} photoUrl={info.photoUrl} size={32} />
+                              <span style={{ fontWeight: 700, fontSize: 13.5 }}>{info.name}</span>
+                              {info.isGuest && <span className="badge badge-amber">Convidado</span>}
+                              <StarRatingBadge stars={info.stars} />
+                            </div>
+                            <button
+                              className="btn btn-outline btn-sm"
+                              style={{ minHeight: 30, padding: '2px 10px' }}
+                              onClick={() => setMovingKey(key)}
+                            >
+                              Mover
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+
+              {store.drawState.reserves.length > 0 && (
+                <div className="sport-card" style={{ padding: 14, borderColor: 'rgba(245,158,11,0.45)' }}>
+                  <h4 className="font-display" style={{ margin: '0 0 10px', fontSize: 21, color: 'var(--draw-amber)' }}>
+                    RESERVAS / SOBRA ({store.drawState.reserves.length})
+                  </h4>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    {store.drawState.reserves.map((key) => {
+                      const info = resolveMemberInfo(key);
+                      return (
+                        <div
+                          key={key}
+                          className="sport-card-elevated"
+                          style={{
+                            padding: '8px 10px',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                          }}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                            <PlayerAvatar name={info.name} photoUrl={info.photoUrl} size={32} />
+                            <span style={{ fontWeight: 700, fontSize: 13.5 }}>{info.name}</span>
+                            {info.isGuest && <span className="badge badge-amber">Convidado</span>}
+                            <StarRatingBadge stars={info.stars} />
+                          </div>
+                          <button
+                            className="btn btn-outline btn-sm"
+                            style={{ minHeight: 30, padding: '2px 10px' }}
+                            onClick={() => setMovingKey(key)}
+                          >
+                            Mover
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      )}
+
+      {/* STAGE 4: MATCH DAY PUBLISHED */}
+      {stage === 'MATCH_DAY_PUBLISHED' && (
+        <StageFourMatchDayAndSummary store={store} onShare={onShare} mode="DRAW" />
+      )}
+
+      {/* Modal: Incomplete Team Warning */}
       {showIncompleteModal && (
         <div className="overlay" onClick={() => setShowIncompleteModal(false)}>
           <div className="modal-card" onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 10 }}>
               <AlertTriangle size={24} color="var(--draw-amber)" />
               <h3 className="font-display" style={{ margin: 0, fontSize: 26 }}>
-                TIMES INCOMPLETOS
+                TIMES INCOMPLETOS ({totalConfirmed} CONFIRMADOS)
               </h3>
             </div>
-            <p style={{ margin: '0 0 16px', fontSize: 14, lineHeight: 1.5 }}>
-              Temos <strong>{completion.totalConfirmed}</strong> jogador(es) confirmado(s). Faltam{' '}
-              <strong>{completion.missingForNextTeam}</strong> jogador(es) para completar{' '}
-              <strong>{completion.nextTeamCount}</strong> time(s) de 5.
+            <p style={{ margin: '0 0 14px', fontSize: 14, color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+              Cada time tem <strong>5 jogadores</strong>. Com <strong>{totalConfirmed}</strong> atletas confirmados,{' '}
+              <strong>
+                faltam {completion.missingForNextTeam} jogador(es) para completar {completion.nextTeamCount} time(s)
+              </strong>
+              .
               {completion.canDrawWithoutGuests
-                ? ` Se sortear agora, teremos ${completion.completeTeams} time(s) e ${completion.remainder} de sobra.`
+                ? ` Se sortear agora, serão formados ${completion.completeTeams} time(s) e ${completion.remainder} atleta(s) ficarão de sobra/reserva.`
                 : ' Adicione convidados para formar pelo menos 1 time completo.'}
             </p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <button className="btn btn-primary" onClick={openMultiGuestFlow}>
-                <UserPlus size={16} /> Adicionar {completion.missingForNextTeam} Convidado(s) e Sortear
+              <button className="btn btn-primary" onClick={openQuickGuestsFlow}>
+                <UserPlus size={17} /> Adicionar {completion.missingForNextTeam} Convidado(s) e Sortear
               </button>
               {completion.canDrawWithoutGuests && (
                 <button
@@ -476,7 +607,7 @@ const StageTwoPollOpen: React.FC<{ store: SabadouStore; isDirector: boolean }> =
                     store.generateDraftTeams();
                   }}
                 >
-                  Sortear assim mesmo ({completion.remainder} na sobra)
+                  <Shuffle size={17} /> Sortear Assim Mesmo ({completion.remainder} na Sobra)
                 </button>
               )}
               <button className="btn btn-ghost" onClick={() => setShowIncompleteModal(false)}>
@@ -487,38 +618,37 @@ const StageTwoPollOpen: React.FC<{ store: SabadouStore; isDirector: boolean }> =
         </div>
       )}
 
-      {/* Multi-Guest Quick Modal */}
-      {showMultiGuestModal && (
-        <div className="overlay" onClick={() => setShowMultiGuestModal(false)}>
+      {/* Modal: Quick Multi-Guest Customizer */}
+      {showQuickGuestsModal && (
+        <div className="overlay" onClick={() => setShowQuickGuestsModal(false)}>
           <div className="modal-card" onClick={(e) => e.stopPropagation()}>
-            <h3 className="font-display" style={{ margin: '0 0 6px', fontSize: 26 }}>
-              PERSONALIZAR CONVIDADOS
-            </h3>
-            <p style={{ margin: '0 0 14px', fontSize: 13, color: 'var(--text-secondary)' }}>
-              Defina nome e nível de cada convidado para completar os times de 5 e sortear agora:
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+              <h3 className="font-display" style={{ margin: 0, fontSize: 25 }}>
+                PERSONALIZAR CONVIDADOS ({quickGuests.length})
+              </h3>
+              <button className="icon-btn" onClick={() => setShowQuickGuestsModal(false)}>
+                <X size={20} />
+              </button>
+            </div>
+            <p style={{ margin: '0 0 12px', fontSize: 12.5, color: 'var(--text-secondary)' }}>
+              Defina o nome e as estrelas de cada convidado. Eles serão sorteados junto com o elenco, mas não entram nos rankings gerais.
             </p>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 16 }}>
-              {multiGuests.map((g, idx) => (
-                <div key={idx} className="sport-card-elevated" style={{ padding: 12 }}>
-                  <label className="field-label">Convidado #{idx + 1}</label>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 16 }}>
+              {quickGuests.map((g, idx) => (
+                <div key={idx} className="sport-card-elevated" style={{ padding: 12, display: 'flex', flexDirection: 'column', gap: 8 }}>
                   <input
                     className="input"
                     value={g.name}
-                    onChange={(e) => {
-                      const next = [...multiGuests];
-                      next[idx] = { ...next[idx], name: e.target.value };
-                      setMultiGuests(next);
-                    }}
+                    placeholder={`Convidado ${idx + 1}`}
+                    onChange={(e) =>
+                      setQuickGuests((prev) =>
+                        prev.map((item, i) => (i === idx ? { ...item, name: e.target.value } : item))
+                      )
+                    }
                   />
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      marginTop: 8,
-                    }}
-                  >
-                    <span style={{ fontSize: 12.5, fontWeight: 700 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                    <span style={{ fontSize: 12.5, fontWeight: 700, minWidth: 74 }}>
                       Nível: ★ {g.stars.toFixed(1)}
                     </span>
                     <input
@@ -527,220 +657,39 @@ const StageTwoPollOpen: React.FC<{ store: SabadouStore; isDirector: boolean }> =
                       max={5}
                       step={0.5}
                       value={g.stars}
-                      onChange={(e) => {
-                        const next = [...multiGuests];
-                        next[idx] = { ...next[idx], stars: Number(e.target.value) };
-                        setMultiGuests(next);
-                      }}
-                      style={{ width: '60%' }}
+                      onChange={(e) =>
+                        setQuickGuests((prev) =>
+                          prev.map((item, i) => (i === idx ? { ...item, stars: Number(e.target.value) } : item))
+                        )
+                      }
+                      style={{ flex: 1, accentColor: 'var(--accent-red)' }}
                     />
                   </div>
                 </div>
               ))}
             </div>
-            <div className="grid-2">
-              <button className="btn btn-outline" onClick={() => setShowMultiGuestModal(false)}>
-                Voltar
+
+            <div style={{ display: 'flex', gap: 10 }}>
+              <button className="btn btn-secondary" style={{ flex: 1 }} onClick={() => setShowQuickGuestsModal(false)}>
+                Cancelar
               </button>
               <button
                 className="btn btn-primary"
+                style={{ flex: 1 }}
                 disabled={store.isSyncing}
                 onClick={async () => {
-                  setShowMultiGuestModal(false);
-                  await store.addGuestsAndGenerateDraftTeams(multiGuests);
+                  setShowQuickGuestsModal(false);
+                  await store.addGuestsAndGenerateDraftTeams(quickGuests);
                 }}
               >
-                <Shuffle size={16} /> Salvar e Sortear
+                <Shuffle size={16} /> Confirmar e Sortear
               </button>
             </div>
           </div>
         </div>
       )}
-    </div>
-  );
-};
 
-/* ---------------- STAGE 3: DRAFT TEAMS ---------------- */
-const StageThreeDraftTeams: React.FC<{ store: SabadouStore; isDirector: boolean }> = ({
-  store,
-  isDirector,
-}) => {
-  const [renamingTeam, setRenamingTeam] = useState<MatchTeam | null>(null);
-  const [newTeamName, setNewTeamName] = useState('');
-  const [movingKey, setMovingKey] = useState<string | null>(null);
-
-  const playersById = useMemo(
-    () => new Map(store.players.map((p) => [p.id, p])),
-    [store.players]
-  );
-  const guestsById = useMemo(
-    () => new Map(store.allKnownGuests.map((g) => [g.id, g])),
-    [store.allKnownGuests]
-  );
-
-  const spread = useMemo(
-    () => TeamDrawEngine.maxTeamAverageSpread(store.drawState.teams, playersById, guestsById),
-    [store.drawState.teams, playersById, guestsById]
-  );
-
-  const resolveMember = (key: string) => {
-    if (key.startsWith('P:')) {
-      const p = playersById.get(Number(key.slice(2)));
-      return { name: p?.name ?? 'Atleta', stars: p?.stars ?? 3.5, photoUrl: p?.photoUrl, isGuest: false };
-    }
-    const g = guestsById.get(key.slice(2));
-    return { name: g?.name ?? 'Convidado', stars: g?.stars ?? 3.5, photoUrl: null, isGuest: true };
-  };
-
-  if (!isDirector) {
-    return (
-      <div className="sport-card" style={{ padding: 28, textAlign: 'center' }}>
-        <Shuffle size={44} color="var(--draw-amber)" />
-        <h3 className="font-display" style={{ margin: '12px 0 6px', fontSize: 28 }}>
-          DIRETORIA FINALIZANDO O SORTEIO
-        </h3>
-        <p style={{ margin: 0, fontSize: 14, color: 'var(--text-secondary)' }}>
-          Os times estão sendo conferidos e serão publicados em instantes.
-        </p>
-      </div>
-    );
-  }
-
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <div className="sport-card" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-          <span className="badge badge-green">
-            Equilíbrio: diferença máx. ★ {spread.toFixed(2)}
-          </span>
-          <button className="btn btn-ghost btn-sm" onClick={store.backToPoll}>
-            <ArrowLeft size={14} /> Voltar à Enquete
-          </button>
-        </div>
-        <div className="grid-2">
-          <button
-            className="btn btn-secondary"
-            disabled={store.isSyncing}
-            onClick={store.generateDraftTeams}
-          >
-            <RefreshCw size={16} /> Refazer Sorteio
-          </button>
-          <button
-            className="btn btn-primary"
-            disabled={store.isSyncing || store.drawState.teams.length === 0}
-            onClick={store.publishTeams}
-          >
-            <CheckCircle2 size={16} /> Publicar Times
-          </button>
-        </div>
-      </div>
-
-      {store.drawState.teams.map((team) => {
-        const avg =
-          team.memberKeys.length > 0
-            ? team.memberKeys.reduce((acc, k) => acc + resolveMember(k).stars, 0) /
-              team.memberKeys.length
-            : 0;
-        return (
-          <div key={team.id} className="sport-card" style={{ padding: 14 }}>
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                marginBottom: 10,
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <h3 className="font-display" style={{ margin: 0, fontSize: 24 }}>
-                  {team.name}
-                </h3>
-                <StarRatingBadge stars={avg} />
-              </div>
-              <button
-                className="btn btn-ghost btn-sm"
-                onClick={() => {
-                  setRenamingTeam(team);
-                  setNewTeamName(team.name);
-                }}
-              >
-                <Edit3 size={14} /> Renomear
-              </button>
-            </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {team.memberKeys.map((key) => {
-                const m = resolveMember(key);
-                return (
-                  <div
-                    key={key}
-                    className="sport-card-elevated"
-                    style={{
-                      padding: '8px 10px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 10,
-                    }}
-                  >
-                    <PlayerAvatar name={m.name} photoUrl={m.photoUrl} size={34} />
-                    <div style={{ flex: 1 }}>
-                      <span style={{ fontWeight: 700, fontSize: 14 }}>{m.name}</span>
-                      {m.isGuest && (
-                        <span className="badge badge-amber" style={{ marginLeft: 6 }}>
-                          Convidado
-                        </span>
-                      )}
-                    </div>
-                    <StarRatingBadge stars={m.stars} />
-                    <button
-                      className="icon-btn"
-                      style={{ width: 32, height: 32 }}
-                      onClick={() => setMovingKey(key)}
-                      aria-label="Mover jogador"
-                    >
-                      <ArrowLeftRight size={15} />
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        );
-      })}
-
-      {store.drawState.reserves.length > 0 && (
-        <div className="sport-card" style={{ padding: 14 }}>
-          <SectionHeader
-            title={`Sobra / Reservas (${store.drawState.reserves.length})`}
-            subtitle="Prioridade automática no próximo sorteio"
-          />
-          <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {store.drawState.reserves.map((key) => {
-              const m = resolveMember(key);
-              return (
-                <div
-                  key={key}
-                  className="sport-card-elevated"
-                  style={{ padding: '8px 10px', display: 'flex', alignItems: 'center', gap: 10 }}
-                >
-                  <PlayerAvatar name={m.name} photoUrl={m.photoUrl} size={34} />
-                  <span style={{ flex: 1, fontWeight: 700, fontSize: 14 }}>{m.name}</span>
-                  <StarRatingBadge stars={m.stars} />
-                  <button
-                    className="icon-btn"
-                    style={{ width: 32, height: 32 }}
-                    onClick={() => setMovingKey(key)}
-                  >
-                    <ArrowLeftRight size={15} />
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {/* Rename Modal */}
+      {/* Rename Team Modal */}
       {renamingTeam && (
         <div className="overlay" onClick={() => setRenamingTeam(null)}>
           <div className="modal-card" onClick={(e) => e.stopPropagation()}>
@@ -749,22 +698,24 @@ const StageThreeDraftTeams: React.FC<{ store: SabadouStore; isDirector: boolean 
             </h3>
             <input
               className="input"
-              value={newTeamName}
-              onChange={(e) => setNewTeamName(e.target.value)}
+              autoFocus
+              value={renameValue}
+              onChange={(e) => setRenameValue(e.target.value)}
               style={{ marginBottom: 14 }}
             />
-            <div className="grid-2">
-              <button className="btn btn-outline" onClick={() => setRenamingTeam(null)}>
+            <div style={{ display: 'flex', gap: 10 }}>
+              <button className="btn btn-secondary" style={{ flex: 1 }} onClick={() => setRenamingTeam(null)}>
                 Cancelar
               </button>
               <button
                 className="btn btn-primary"
+                style={{ flex: 1 }}
                 onClick={async () => {
-                  await store.renameDraftTeam(renamingTeam.id, newTeamName);
+                  await store.renameDraftTeam(renamingTeam.id, renameValue);
                   setRenamingTeam(null);
                 }}
               >
-                Salvar
+                Salvar Nome
               </button>
             </div>
           </div>
@@ -775,20 +726,27 @@ const StageThreeDraftTeams: React.FC<{ store: SabadouStore; isDirector: boolean 
       {movingKey && (
         <div className="overlay" onClick={() => setMovingKey(null)}>
           <div className="modal-card" onClick={(e) => e.stopPropagation()}>
-            <h3 className="font-display" style={{ margin: '0 0 10px', fontSize: 24 }}>
-              MOVER {resolveMember(movingKey).name.toUpperCase()}
+            <h3 className="font-display" style={{ margin: '0 0 8px', fontSize: 24 }}>
+              MOVER {resolveMemberInfo(movingKey).name.toUpperCase()}
             </h3>
+            <p style={{ margin: '0 0 12px', fontSize: 13, color: 'var(--text-secondary)' }}>
+              Escolha o time de destino ou envie para a reserva:
+            </p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {store.drawState.teams.map((t) => (
                 <button
                   key={t.id}
                   className="btn btn-secondary"
+                  style={{ width: '100%', justifyContent: 'space-between' }}
                   onClick={async () => {
                     await store.moveMember(movingKey, t.id);
                     setMovingKey(null);
                   }}
                 >
-                  Mover para {t.name} ({t.memberKeys.length} jog.)
+                  <span>{t.name}</span>
+                  <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                    {t.memberKeys.length} jogadores
+                  </span>
                 </button>
               ))}
               <button
@@ -798,7 +756,7 @@ const StageThreeDraftTeams: React.FC<{ store: SabadouStore; isDirector: boolean 
                   setMovingKey(null);
                 }}
               >
-                Mover para Sobra / Reservas
+                Enviar para Reservas / Sobra
               </button>
             </div>
           </div>
@@ -808,29 +766,31 @@ const StageThreeDraftTeams: React.FC<{ store: SabadouStore; isDirector: boolean 
   );
 };
 
-/* ---------------- STAGE 4: MATCH DAY & SUMMARY (SHARED WITH MATCH SUMMARY SCREEN) ---------------- */
+/**
+ * Shared Stage 4 component used in both DrawAndMatchScreen and MatchSummaryScreen.
+ */
 export const StageFourMatchDayAndSummary: React.FC<{
   store: SabadouStore;
-  isDirector: boolean;
-}> = ({ store, isDirector }) => {
-  const [localTeams, setLocalTeams] = useState<MatchTeam[]>(store.teams);
-  const [pGoals, setPGoals] = useState<Record<number, number>>(store.matchSummary.playerGoals);
-  const [pAssists, setPAssists] = useState<Record<number, number>>(
-    store.matchSummary.playerAssists
-  );
-  const [gGoals, setGGoals] = useState<Record<string, number>>(store.matchSummary.guestGoals);
-  const [gAssists, setGAssists] = useState<Record<string, number>>(
-    store.matchSummary.guestAssists
-  );
-  const [sharePayload, setSharePayload] = useState<ShareContentPayload | null>(null);
-  const [showFinalizeConfirm, setShowFinalizeConfirm] = useState(false);
+  onShare: (payload: ShareContentPayload) => void;
+  mode: 'DRAW' | 'SUMMARY';
+}> = ({ store, onShare, mode }) => {
+  const isDirector = store.session.role === 'DIRECTOR';
+  const isFinalized = store.matchSummary.finalized;
+  const canEdit = isDirector && !isFinalized;
+
+  const [teamsDraft, setTeamsDraft] = useState<MatchTeam[]>(store.teams);
+  const [playerGoals, setPlayerGoals] = useState<Record<number, number>>(store.matchSummary.playerGoals);
+  const [playerAssists, setPlayerAssists] = useState<Record<number, number>>(store.matchSummary.playerAssists);
+  const [guestGoals, setGuestGoals] = useState<Record<string, number>>(store.matchSummary.guestGoals);
+  const [guestAssists, setGuestAssists] = useState<Record<string, number>>(store.matchSummary.guestAssists);
+  const [confirmFinalize, setConfirmFinalize] = useState(false);
 
   useEffect(() => {
-    setLocalTeams(store.teams);
-    setPGoals(store.matchSummary.playerGoals);
-    setPAssists(store.matchSummary.playerAssists);
-    setGGoals(store.matchSummary.guestGoals);
-    setGAssists(store.matchSummary.guestAssists);
+    setTeamsDraft(store.teams);
+    setPlayerGoals(store.matchSummary.playerGoals);
+    setPlayerAssists(store.matchSummary.playerAssists);
+    setGuestGoals(store.matchSummary.guestGoals);
+    setGuestAssists(store.matchSummary.guestAssists);
   }, [store.teams, store.matchSummary]);
 
   const playersById = useMemo(
@@ -838,150 +798,132 @@ export const StageFourMatchDayAndSummary: React.FC<{
     [store.players]
   );
   const guestsById = useMemo(
-    () => new Map(store.allKnownGuests.map((g) => [g.id, g])),
+    () => new Map<string, GuestParticipant>(store.allKnownGuests.map((g) => [g.id, g])),
     [store.allKnownGuests]
   );
 
-  const finalized = store.matchSummary.finalized;
-  const canEdit = isDirector && !finalized;
-
-  const adjustTeam = (teamId: string, field: 'wins' | 'draws' | 'losses', delta: number) => {
-    setLocalTeams((prev) =>
+  const adjustTeamRecord = (teamId: string, field: 'wins' | 'draws' | 'losses', delta: number) => {
+    setTeamsDraft((prev) =>
       prev.map((t) => (t.id === teamId ? { ...t, [field]: Math.max(0, t[field] + delta) } : t))
     );
   };
 
-  const adjustStat = (memberKey: string, stat: 'goals' | 'assists', delta: number) => {
-    if (memberKey.startsWith('P:')) {
-      const id = Number(memberKey.slice(2));
+  const adjustMemberStat = (key: string, stat: 'goals' | 'assists', delta: number) => {
+    if (key.startsWith('P:')) {
+      const id = Number(key.slice(2));
       if (stat === 'goals') {
-        setPGoals((prev) => ({ ...prev, [id]: Math.max(0, (prev[id] ?? 0) + delta) }));
+        setPlayerGoals((prev) => ({ ...prev, [id]: Math.max(0, (prev[id] ?? 0) + delta) }));
       } else {
-        setPAssists((prev) => ({ ...prev, [id]: Math.max(0, (prev[id] ?? 0) + delta) }));
+        setPlayerAssists((prev) => ({ ...prev, [id]: Math.max(0, (prev[id] ?? 0) + delta) }));
       }
-    } else if (memberKey.startsWith('G:')) {
-      const id = memberKey.slice(2);
+    } else if (key.startsWith('G:')) {
+      const id = key.slice(2);
       if (stat === 'goals') {
-        setGGoals((prev) => ({ ...prev, [id]: Math.max(0, (prev[id] ?? 0) + delta) }));
+        setGuestGoals((prev) => ({ ...prev, [id]: Math.max(0, (prev[id] ?? 0) + delta) }));
       } else {
-        setGAssists((prev) => ({ ...prev, [id]: Math.max(0, (prev[id] ?? 0) + delta) }));
+        setGuestAssists((prev) => ({ ...prev, [id]: Math.max(0, (prev[id] ?? 0) + delta) }));
       }
     }
   };
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-      <SectionHeader
-        title={finalized ? 'Súmula Publicada' : 'Times Publicados • Dia de Jogo'}
-        subtitle={store.matchSummary.roundLabel}
-        trailing={
-          <button
-            className="btn btn-secondary btn-sm"
-            onClick={() =>
-              setSharePayload(
-                ShareContentFactory.matchDayTeams(
-                  store.matchSummary,
-                  localTeams,
-                  store.players,
-                  store.clubConfig,
-                  store.allKnownGuests
-                )
+      <div
+        className="sport-card"
+        style={{
+          padding: 14,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 10,
+          flexWrap: 'wrap',
+        }}
+      >
+        <div>
+          <span className={`badge ${isFinalized ? 'badge-green' : 'badge-gold'}`}>
+            {isFinalized ? 'SÚMULA PUBLICADA' : 'DIA DE JOGO • EM ANDAMENTO'}
+          </span>
+          <h3 className="font-display" style={{ margin: '6px 0 0', fontSize: 24 }}>
+            {store.matchSummary.roundLabel}
+          </h3>
+        </div>
+        <button
+          className="btn btn-primary btn-sm"
+          onClick={() =>
+            onShare(
+              ShareContentFactory.matchDayTeams(
+                store.matchSummary,
+                teamsDraft,
+                store.players,
+                store.clubConfig,
+                store.allKnownGuests
               )
-            }
-          >
-            <Share2 size={14} /> Compartilhar
-          </button>
-        }
-      />
+            )
+          }
+        >
+          <Share2 size={15} /> Compartilhar Times
+        </button>
+      </div>
 
-      {localTeams.map((team) => {
-        const teamGoals = TeamDrawEngine.teamGoalsInRound(team, pGoals, gGoals);
+      {teamsDraft.map((team) => {
+        const teamGoals = TeamDrawEngine.teamGoalsInRound(team, playerGoals, guestGoals);
+        const aprov = TeamDrawEngine.teamAproveitamentoPercent(team);
         return (
           <div key={team.id} className="sport-card" style={{ padding: 14 }}>
             <div
               style={{
                 display: 'flex',
-                justifyContent: 'space-between',
                 alignItems: 'center',
-                marginBottom: 10,
-                flexWrap: 'wrap',
+                justifyContent: 'space-between',
                 gap: 8,
+                flexWrap: 'wrap',
+                marginBottom: 10,
               }}
             >
               <div>
-                <h3 className="font-display" style={{ margin: 0, fontSize: 24 }}>
+                <h4 className="font-display" style={{ margin: 0, fontSize: 24 }}>
                   {team.name}
-                </h3>
-                <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-                  {teamGoals} gol(s) na rodada • {TeamDrawEngine.teamAproveitamentoPercent(team)}%
-                  aprov.
-                </span>
+                </h4>
+                <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                  {team.wins}V • {team.draws}E • {team.losses}D • {teamGoals} gols • {aprov}% aprov.
+                </div>
               </div>
-              <div style={{ display: 'flex', gap: 6 }}>
-                <span className="badge badge-green">{team.wins}V</span>
-                <span className="badge badge-amber">{team.draws}E</span>
-                <span className="badge badge-red">{team.losses}D</span>
-              </div>
+              {canEdit && (
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  <CounterPill
+                    label="V"
+                    value={team.wins}
+                    color="var(--positive-green)"
+                    onDec={() => adjustTeamRecord(team.id, 'wins', -1)}
+                    onInc={() => adjustTeamRecord(team.id, 'wins', 1)}
+                  />
+                  <CounterPill
+                    label="E"
+                    value={team.draws}
+                    color="var(--draw-amber)"
+                    onDec={() => adjustTeamRecord(team.id, 'draws', -1)}
+                    onInc={() => adjustTeamRecord(team.id, 'draws', 1)}
+                  />
+                  <CounterPill
+                    label="D"
+                    value={team.losses}
+                    color="#FF6B77"
+                    onDec={() => adjustTeamRecord(team.id, 'losses', -1)}
+                    onInc={() => adjustTeamRecord(team.id, 'losses', 1)}
+                  />
+                </div>
+              )}
             </div>
 
-            {canEdit && (
-              <div className="grid-3" style={{ marginBottom: 12 }}>
-                {(
-                  [
-                    ['wins', 'Vitórias', 'var(--positive-green)'],
-                    ['draws', 'Empates', 'var(--draw-amber)'],
-                    ['losses', 'Derrotas', 'var(--accent-red)'],
-                  ] as const
-                ).map(([field, label, color]) => (
-                  <div
-                    key={field}
-                    className="sport-card-elevated"
-                    style={{ padding: 8, textAlign: 'center' }}
-                  >
-                    <div style={{ fontSize: 11, fontWeight: 700, color }}>{label}</div>
-                    <div
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: 8,
-                        marginTop: 4,
-                      }}
-                    >
-                      <button
-                        className="icon-btn"
-                        style={{ width: 28, height: 28, background: 'var(--card-bg)' }}
-                        onClick={() => adjustTeam(team.id, field, -1)}
-                      >
-                        <Minus size={13} />
-                      </button>
-                      <span className="font-display" style={{ fontSize: 20, fontWeight: 700 }}>
-                        {team[field]}
-                      </span>
-                      <button
-                        className="icon-btn"
-                        style={{ width: 28, height: 28, background: color, color: '#FFFFFF' }}
-                        onClick={() => adjustTeam(team.id, field, 1)}
-                      >
-                        <Plus size={13} />
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {/* Members + individual round goals/assists */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               {team.memberKeys.map((key) => {
                 const isGuest = key.startsWith('G:');
-                const p = !isGuest ? playersById.get(Number(key.slice(2))) : undefined;
-                const g = isGuest ? guestsById.get(key.slice(2)) : undefined;
+                const p = !isGuest ? playersById.get(Number(key.slice(2))) : null;
+                const g = isGuest ? guestsById.get(key.slice(2)) : null;
                 const name = p?.name ?? g?.name ?? 'Atleta';
-                const goalsVal = isGuest ? gGoals[key.slice(2)] ?? 0 : pGoals[Number(key.slice(2))] ?? 0;
-                const assistsVal = isGuest
-                  ? gAssists[key.slice(2)] ?? 0
-                  : pAssists[Number(key.slice(2))] ?? 0;
+                const goals = isGuest ? guestGoals[key.slice(2)] ?? 0 : playerGoals[Number(key.slice(2))] ?? 0;
+                const assists = isGuest ? guestAssists[key.slice(2)] ?? 0 : playerAssists[Number(key.slice(2))] ?? 0;
+
                 return (
                   <div
                     key={key}
@@ -990,39 +932,47 @@ export const StageFourMatchDayAndSummary: React.FC<{
                       padding: '8px 10px',
                       display: 'flex',
                       alignItems: 'center',
-                      gap: 10,
+                      justifyContent: 'space-between',
+                      gap: 8,
                       flexWrap: 'wrap',
                     }}
                   >
-                    <PlayerAvatar name={name} photoUrl={p?.photoUrl} size={34} />
-                    <div style={{ flex: 1, minWidth: 110 }}>
-                      <div style={{ fontWeight: 700, fontSize: 13.5 }}>
-                        {name}
-                        {isGuest && (
-                          <span className="badge badge-amber" style={{ marginLeft: 6 }}>
-                            Convidado
-                          </span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                      <PlayerAvatar name={name} photoUrl={p?.photoUrl} size={34} />
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                          <span style={{ fontWeight: 700, fontSize: 13.5 }}>{name}</span>
+                          {isGuest && <span className="badge badge-amber">Convidado</span>}
+                        </div>
+                        {!canEdit && (
+                          <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                            {goals} {goals === 1 ? 'gol' : 'gols'} • {assists} assist.
+                          </div>
                         )}
                       </div>
                     </div>
 
                     {canEdit ? (
-                      <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-                        <MiniStepper
+                      <div style={{ display: 'flex', gap: 6 }}>
+                        <CounterPill
                           label="G"
-                          value={goalsVal}
-                          onChange={(d) => adjustStat(key, 'goals', d)}
+                          value={goals}
+                          color="var(--positive-green)"
+                          onDec={() => adjustMemberStat(key, 'goals', -1)}
+                          onInc={() => adjustMemberStat(key, 'goals', 1)}
                         />
-                        <MiniStepper
+                        <CounterPill
                           label="A"
-                          value={assistsVal}
-                          onChange={(d) => adjustStat(key, 'assists', d)}
+                          value={assists}
+                          color="var(--star-gold)"
+                          onDec={() => adjustMemberStat(key, 'assists', -1)}
+                          onInc={() => adjustMemberStat(key, 'assists', 1)}
                         />
                       </div>
                     ) : (
                       <div style={{ display: 'flex', gap: 6 }}>
-                        {goalsVal > 0 && <span className="badge badge-gold">⚽ {goalsVal}</span>}
-                        {assistsVal > 0 && <span className="badge badge-green">🎯 {assistsVal}</span>}
+                        {goals > 0 && <span className="badge badge-green">⚽ {goals}</span>}
+                        {assists > 0 && <span className="badge badge-gold">🎯 {assists}</span>}
                       </div>
                     )}
                   </div>
@@ -1036,24 +986,35 @@ export const StageFourMatchDayAndSummary: React.FC<{
       {/* Director Actions */}
       {isDirector && (
         <div className="sport-card" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {!finalized ? (
+          {canEdit ? (
             <>
-              <button
-                className="btn btn-secondary"
-                disabled={store.isSyncing}
-                onClick={() =>
-                  store.saveSummaryDraft(localTeams, pGoals, pAssists, gGoals, gAssists)
-                }
-              >
-                <Save size={16} /> Salvar Rascunho da Súmula
-              </button>
-              <button
-                className="btn btn-primary"
-                disabled={store.isSyncing}
-                onClick={() => setShowFinalizeConfirm(true)}
-              >
-                <CheckCircle2 size={16} /> Finalizar Súmula e Atualizar Rankings
-              </button>
+              <div className="grid-2">
+                <button
+                  className="btn btn-secondary"
+                  disabled={store.isSyncing}
+                  onClick={() =>
+                    store.saveSummaryDraft(
+                      teamsDraft,
+                      playerGoals,
+                      playerAssists,
+                      guestGoals,
+                      guestAssists
+                    )
+                  }
+                >
+                  <Save size={16} /> Salvar Rascunho
+                </button>
+                <button
+                  className="btn btn-green"
+                  disabled={store.isSyncing}
+                  onClick={() => setConfirmFinalize(true)}
+                >
+                  <CheckCircle2 size={16} /> Publicar Súmula
+                </button>
+              </div>
+              <p style={{ margin: 0, fontSize: 12, color: 'var(--text-secondary)' }}>
+                Ao publicar, os gols, assistências e vitórias/empates/derrotas dos mensalistas serão somados aos rankings gerais. Os convidados ficam apenas na súmula e nos destaques da semana.
+              </p>
             </>
           ) : (
             <button
@@ -1061,32 +1022,44 @@ export const StageFourMatchDayAndSummary: React.FC<{
               disabled={store.isSyncing}
               onClick={store.resetWeeklyCycle}
             >
-              <Users size={16} /> Iniciar Nova Semana (Zerar Enquete)
+              <Users size={17} /> Iniciar Nova Semana (Resetar Ciclo)
             </button>
           )}
         </div>
       )}
 
-      {showFinalizeConfirm && (
-        <div className="overlay" onClick={() => setShowFinalizeConfirm(false)}>
+      {mode === 'DRAW' && !isDirector && !isFinalized && (
+        <div className="sport-card-elevated" style={{ padding: 12, fontSize: 12.5, color: 'var(--text-secondary)', textAlign: 'center' }}>
+          A súmula oficial com gols e placares será exibida na aba <strong>Súmula</strong> assim que a Diretoria publicar.
+        </div>
+      )}
+
+      {confirmFinalize && (
+        <div className="overlay" onClick={() => setConfirmFinalize(false)}>
           <div className="modal-card" onClick={(e) => e.stopPropagation()}>
             <h3 className="font-display" style={{ margin: '0 0 8px', fontSize: 26 }}>
               PUBLICAR SÚMULA OFICIAL?
             </h3>
-            <p style={{ margin: '0 0 18px', fontSize: 14, color: 'var(--text-secondary)' }}>
-              Os gols, assistências e vitórias/empates/derrotas serão somados ao ranking geral dos
-              mensalistas (convidados não entram no ranking geral, mas podem vencer os destaques da
-              semana).
+            <p style={{ margin: '0 0 16px', fontSize: 13.5, color: 'var(--text-secondary)' }}>
+              Os números dos mensalistas serão somados automaticamente ao ranking da temporada e o artilheiro/assistências do dia serão atualizados na Home.
             </p>
-            <div className="grid-2">
-              <button className="btn btn-outline" onClick={() => setShowFinalizeConfirm(false)}>
-                Cancelar
+            <div style={{ display: 'flex', gap: 10 }}>
+              <button className="btn btn-secondary" style={{ flex: 1 }} onClick={() => setConfirmFinalize(false)}>
+                Revisar
               </button>
               <button
-                className="btn btn-primary"
+                className="btn btn-green"
+                style={{ flex: 1 }}
+                disabled={store.isSyncing}
                 onClick={async () => {
-                  setShowFinalizeConfirm(false);
-                  await store.finalizeSummary(localTeams, pGoals, pAssists, gGoals, gAssists);
+                  setConfirmFinalize(false);
+                  await store.finalizeSummary(
+                    teamsDraft,
+                    playerGoals,
+                    playerAssists,
+                    guestGoals,
+                    guestAssists
+                  );
                 }}
               >
                 Confirmar e Publicar
@@ -1095,37 +1068,41 @@ export const StageFourMatchDayAndSummary: React.FC<{
           </div>
         </div>
       )}
-
-      <SharePreviewModal
-        payload={sharePayload}
-        onClose={() => setSharePayload(null)}
-        onNotify={store.showToast}
-      />
     </div>
   );
 };
 
-const MiniStepper: React.FC<{
+const CounterPill: React.FC<{
   label: string;
   value: number;
-  onChange: (delta: number) => void;
-}> = ({ label, value, onChange }) => (
-  <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-    <span style={{ fontSize: 11, fontWeight: 800, color: 'var(--text-secondary)' }}>{label}</span>
+  color: string;
+  onDec: () => void;
+  onInc: () => void;
+}> = ({ label, value, color, onDec, onInc }) => (
+  <div
+    style={{
+      display: 'inline-flex',
+      alignItems: 'center',
+      gap: 4,
+      background: 'var(--card-bg)',
+      border: '1px solid var(--border-subtle)',
+      borderRadius: 10,
+      padding: '3px 6px',
+    }}
+  >
+    <span style={{ fontSize: 11, fontWeight: 800, color }}>{label}</span>
     <button
-      className="icon-btn"
-      style={{ width: 26, height: 26, background: 'var(--card-bg)' }}
-      onClick={() => onChange(-1)}
+      type="button"
+      onClick={onDec}
+      style={{ width: 24, height: 24, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
     >
       <Minus size={12} />
     </button>
-    <span style={{ minWidth: 16, textAlign: 'center', fontWeight: 800, fontSize: 13.5 }}>
-      {value}
-    </span>
+    <strong style={{ minWidth: 16, textAlign: 'center', fontSize: 13 }}>{value}</strong>
     <button
-      className="icon-btn"
-      style={{ width: 26, height: 26, background: 'var(--accent-red)', color: '#FFFFFF' }}
-      onClick={() => onChange(1)}
+      type="button"
+      onClick={onInc}
+      style={{ width: 24, height: 24, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
     >
       <Plus size={12} />
     </button>

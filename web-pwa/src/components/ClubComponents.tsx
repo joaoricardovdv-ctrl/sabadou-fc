@@ -1,40 +1,38 @@
 import React from 'react';
 import { Star } from 'lucide-react';
 
-export const ClubCrestLogo: React.FC<{
-  customCrestUrl?: string | null;
-  size?: number;
-}> = ({ customCrestUrl, size = 56 }) => {
-  return (
-    <div
-      style={{
-        width: size,
-        height: size,
-        borderRadius: '50%',
-        overflow: 'hidden',
-        border: '2px solid rgba(255,255,255,0.35)',
-        background: '#132054',
-        flexShrink: 0,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        boxShadow: '0 4px 14px rgba(0,0,0,0.35)',
-      }}
-    >
-      <img
-        src={customCrestUrl || '/icons/sabadou-crest.png'}
-        alt="Escudo Sabadou FC"
-        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-      />
-    </div>
-  );
-};
+export const ClubCrestLogo: React.FC<{ customCrestUrl?: string | null; size?: number }> = ({
+  customCrestUrl,
+  size = 56,
+}) => (
+  <div
+    style={{
+      width: size,
+      height: size,
+      borderRadius: '50%',
+      overflow: 'hidden',
+      border: '2px solid rgba(255,255,255,0.35)',
+      background: '#132054',
+      flexShrink: 0,
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      boxShadow: '0 4px 14px rgba(0,0,0,0.35)',
+    }}
+  >
+    <img
+      src={customCrestUrl || '/icons/sabadou-crest.png'}
+      alt="Escudo Sabadou FC"
+      style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+    />
+  </div>
+);
 
-export const PlayerAvatar: React.FC<{
-  name: string;
-  photoUrl?: string | null;
-  size?: number;
-}> = ({ name, photoUrl, size = 44 }) => {
+export const PlayerAvatar: React.FC<{ name: string; photoUrl?: string | null; size?: number }> = ({
+  name,
+  photoUrl,
+  size = 44,
+}) => {
   const initials = name
     .trim()
     .split(/\s+/)
@@ -61,11 +59,7 @@ export const PlayerAvatar: React.FC<{
       }}
     >
       {photoUrl ? (
-        <img
-          src={photoUrl}
-          alt={name}
-          style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-        />
+        <img src={photoUrl} alt={name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
       ) : (
         initials || '?'
       )}
